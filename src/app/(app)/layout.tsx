@@ -12,6 +12,7 @@ const NAV: NavItem[] = [
   { href: '/campaigns', label: 'Campaigns', icon: 'campaigns' },
   { href: '/create', label: 'Create ad', icon: 'create' },
   { href: '/media', label: 'Media library', icon: 'media' },
+  { href: '/settings', label: 'Settings', icon: 'settings' },
 ];
 
 function AccountMenu() {

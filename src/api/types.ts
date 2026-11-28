@@ -132,4 +132,39 @@ export interface Network {
   imageRatios: Ratio[];
   minImageSide: number;
   recommendedImageSide: number;
+  objectives?: Objective[];
+  callsToAction?: CallToAction[];
+  needsConnection?: boolean;
+}
+
+/** One network and what it still needs, from Settings ▸ Connections. */
+export interface Connection {
+  networkKey: string;
+  name: string;
+  /** built_in: nothing to connect. oyklane: set up from the Oyklane store admin. direct: ids entered here. */
+  via: 'built_in' | 'oyklane' | 'direct';
+  ready: boolean;
+  summary: string;
+  action: string | null;
+  setupUrl: string | null;
+  partnerBusinessId: string | null;
+  account: { id: string; name: string | null; currency: string | null; timezone: string | null } | null;
+  page: { id: string; name: string | null; ready: boolean } | null;
+  instagramId: string | null;
+  checkedAt: string | null;
+}
+
+/** Spend and CPC/CPM are micros; CTR is a percent. */
+export interface InsightNumbers {
+  spend: string;
+  impressions: number;
+  clicks: number;
+  ctr: number | null;
+  cpc: string | null;
+  cpm: string | null;
+}
+
+export interface Insights {
+  currency: string | null;
+  items: (InsightNumbers & { id: string; networks: (InsightNumbers & { networkKey: string })[] })[];
 }

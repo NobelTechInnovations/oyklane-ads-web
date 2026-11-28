@@ -39,3 +39,29 @@ export function shortDate(iso: string | null): string {
   if (!iso) return '';
   return new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 }
+
+/** Micros in the account currency, e.g. "₹1,250.50" or "$12.40". */
+export function money(micros: string | null | undefined, currency: string | null): string {
+  if (micros === null || micros === undefined) return '—';
+  const amount = Number(BigInt(micros) / MICROS_PER_PAISA) / 100;
+  if (!currency) return amount.toLocaleString(undefined, { maximumFractionDigits: 2 });
+  try {
+    return amount.toLocaleString(undefined, { style: 'currency', currency, maximumFractionDigits: 2 });
+  } catch {
+    return `${currency} ${amount.toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
+  }
+}
+
+export const count = (value: number | null | undefined) =>
+  value === null || value === undefined ? '—' : value.toLocaleString();
+
+export const percent = (value: number | null | undefined) =>
+  value === null || value === undefined ? '—' : `${value.toFixed(2)}%`;
+
+/** "YYYY-MM-DD" in the browser's time zone, `daysAgo` days before today. */
+export function dayString(daysAgo = 0): string {
+  const date = new Date();
+  date.setDate(date.getDate() - daysAgo);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}

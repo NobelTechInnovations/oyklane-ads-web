@@ -4,16 +4,40 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { useAccount } from '@/api/account';
 import { api } from '@/api/client';
-import { rupees } from '@/api/format';
+import { count, dayString, money, percent, rupees } from '@/api/format';
 import { errorText, unwrap } from '@/api/request';
-import type { Ad, AdSet, Campaign, ConfiguredStatus, Page } from '@/api/types';
+import type { Ad, AdSet, Campaign, ConfiguredStatus, InsightNumbers, Insights, Page } from '@/api/types';
 import { Delivery } from '@/components/delivery';
 import { Banner, Button, Chip, DataTable, PageHeader, Select, Tabs, TextInput, Toggle } from '@/ui';
 
 type Level = 'Campaigns' | 'Ad sets' | 'Ads';
 type Row = Campaign | AdSet | Ad;
 const LEVELS: Level[] = ['Campaigns', 'Ad sets', 'Ads'];
-const METRICS = ['Impressions', 'Reach', 'Clicks', 'CTR', 'CPC', 'Spent'];
+const METRICS = ['Impressions', 'Clicks', 'CTR', 'CPC', 'CPM', 'Spent'];
+const INSIGHT_LEVEL = { Campaigns: 'campaign', 'Ad sets': 'ad_set', Ads: 'ad' } as const;
+const RANGES = { '1': 'Today', '7': 'Last 7 days', '30': 'Last 30 days', '90': 'Last 90 days' } as const;
+
+/** The metric cells, or dashes where a network has reported nothing yet. */
+function metricCells(n: InsightNumbers | undefined, currency: string | null) {
+  if (!n) return METRICS.map(() => '—');
+  return [count(n.impressions), count(n.clicks), percent(n.ctr), money(n.cpc, currency), money(n.cpm, currency), money(n.spend, currency)];
+}
+
+/** Totals of several rows, with the rates worked out again from the sums. */
+function sum(rows: InsightNumbers[]): InsightNumbers | undefined {
+  if (rows.length === 0) return undefined;
+  const spend = rows.reduce((t, r) => t + BigInt(r.spend), BigInt(0));
+  const impressions = rows.reduce((t, r) => t + r.impressions, 0);
+  const clicks = rows.reduce((t, r) => t + r.clicks, 0);
+  return {
+    spend: spend.toString(),
+    impressions,
+    clicks,
+    ctr: impressions > 0 ? (clicks / impressions) * 100 : null,
+    cpc: clicks > 0 ? (spend / BigInt(clicks)).toString() : null,
+    cpm: impressions > 0 ? ((spend * BigInt(1000)) / BigInt(impressions)).toString() : null,
+  };
+}
 const THIRD: Record<Level, string> = { Campaigns: 'Goal', 'Ad sets': 'Budget', Ads: 'Version' };
 const GOALS = { sales: 'Sales', traffic: 'Website visits', leads: 'Leads', awareness: 'Awareness' };
 const PATHS = {
@@ -35,6 +59,21 @@ export default function CampaignsPage() {
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const [show, setShow] = useState<'all' | 'active' | 'off' | 'draft'>('all');
+  const [range, setRange] = useState<keyof typeof RANGES>('7');
+  const [insights, setInsights] = useState<Insights | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    const query = { level: INSIGHT_LEVEL[level], since: dayString(Number(range) - 1), until: dayString(0) };
+    unwrap<Insights>(api.GET('/v1/ad-accounts/{accountId}/insights', { params: { path: { accountId }, query } }))
+      .then((result) => !cancelled && setInsights(result))
+      .catch(() => !cancelled && setInsights(null));
+    return () => {
+      cancelled = true;
+    };
+  }, [accountId, level, range]);
+  const numbersOf = (id: string) => insights?.items.find((item) => item.id === id);
+  const currency = insights?.currency ?? null;
 
   const load = useCallback(
     async (more: string | null) => {
@@ -145,8 +184,9 @@ export default function CampaignsPage() {
     </div>,
     <Delivery key="delivery" effective={row.effective} />,
     third(row),
-    ...METRICS.map(() => '—'),
+    ...metricCells(numbersOf(row.id), currency),
   ]);
+  const totals = sum(visible.map((row) => numbersOf(row.id)).filter((n): n is NonNullable<typeof n> => Boolean(n)));
 
   return (
     <>
@@ -171,7 +211,13 @@ export default function CampaignsPage() {
           <option value="draft">Drafts</option>
         </Select>
         <span className="flex-1" />
-        <span className="text-[12px] text-mute">Last 7 days</span>
+        <Select aria-label="Date range" className="max-w-40" value={range} onChange={(e) => setRange(e.target.value as typeof range)}>
+          {Object.entries(RANGES).map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </Select>
       </div>
       <div className="mb-2 flex flex-wrap items-center gap-3">
         <Tabs items={LEVELS} active={level} onChange={(item) => setLevel(item as Level)} />
@@ -185,7 +231,7 @@ export default function CampaignsPage() {
         columns={['Off / On', level.replace(/s$/, ''), 'Delivery', THIRD[level], ...METRICS]}
         leftColumns={4}
         rows={tableRows}
-        footer={['', `${visible.length} ${level.toLowerCase()}`, '', '', ...METRICS.map(() => '—')]}
+        footer={['', `${visible.length} ${level.toLowerCase()}`, '', '', ...metricCells(totals, currency)]}
       />
       {loading ? <p className="mt-3 text-[13px] text-mute">Loading…</p> : null}
       {!loading && visible.length === 0 ? (
@@ -196,7 +242,10 @@ export default function CampaignsPage() {
           <Button onClick={() => void load(cursor)}>Load more</Button>
         </div>
       ) : null}
-      <p className="mt-4 text-[12px] text-mute">Results appear after your ads start running on a network.</p>
+      <p className="mt-4 text-[12px] text-mute">
+        Results come from each network, in its own time zone, and are read every few hours. Clicks are link clicks. Reach is left out
+        because the same person is counted again on each day and network.
+      </p>
     </>
   );
 }

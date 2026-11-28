@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -8,7 +9,7 @@ import { assetUrl } from '@/api/assets';
 import { api } from '@/api/client';
 import { fromLocalInput, microsToInput, rupees, shortDate, toLocalInput, toMicros } from '@/api/format';
 import { ApiError, errorText, unwrap } from '@/api/request';
-import type { Ad, AdSet, Asset, AssetIssue, CallToAction, Campaign, Location, Network, Objective } from '@/api/types';
+import type { Ad, AdSet, Asset, AssetIssue, CallToAction, Campaign, Connection, Location, Network, Objective } from '@/api/types';
 import { AdPreview, CTA_LABELS } from '@/components/ad-preview';
 import { AiWriter } from '@/components/ai-writer';
 import { Delivery } from '@/components/delivery';
@@ -137,6 +138,7 @@ function CreateFlow() {
   const [ad, setAd] = useState<AdForm>(NEW_AD);
   const [media, setMedia] = useState<Asset[]>([]);
   const [catalog, setCatalog] = useState<Network[]>([]);
+  const [connections, setConnections] = useState<Connection[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -151,6 +153,11 @@ function CreateFlow() {
     const byId = (id: string) => ({ params: { path: { accountId, id } } });
     (async () => {
       const networks = await unwrap<{ items: Network[] }>(api.GET('/v1/networks'));
+      const links = await unwrap<{ items: Connection[] }>(
+        api.GET('/v1/ad-accounts/{accountId}/connections', { params: { path: { accountId }, query: { refresh: 'false' } } }),
+      ).catch(() => ({ items: [] as Connection[] }));
+      // A new ad set starts on every network that can publish now.
+      const usable = networks.items.filter((n) => !n.needsConnection || links.items.some((c) => c.networkKey === n.key && c.ready));
       let { campaign: campaignId, adSet: adSetId } = ids;
       if (ids.ad) {
         const loaded = await unwrap<Ad>(api.GET('/v1/ad-accounts/{accountId}/ads/{id}', byId(ids.ad)));
@@ -165,7 +172,7 @@ function CreateFlow() {
         campaignId = loaded.campaignId;
         if (!cancelled) setAdSet(adSetForm(loaded));
       } else if (!cancelled) {
-        setAdSet((form) => ({ ...form, networks: networks.items.map((n) => n.key) }));
+        setAdSet((form) => ({ ...form, networks: usable.map((n) => n.key) }));
       }
       if (campaignId) {
         const loaded = await unwrap<Campaign>(api.GET('/v1/ad-accounts/{accountId}/campaigns/{id}', byId(campaignId)));
@@ -173,6 +180,7 @@ function CreateFlow() {
       }
       if (!cancelled) {
         setCatalog(networks.items);
+        setConnections(links.items);
         setIds({ campaign: campaignId, adSet: adSetId, ad: ids.ad });
       }
     })()
@@ -382,7 +390,20 @@ function CreateFlow() {
                   <div key={network.key} className="flex items-center justify-between border-b border-line py-2 last:border-0">
                     <span className="text-[13px]">
                       <b>{network.name}</b>
-                      <span className="block text-[12px] text-mute">Minimum {rupees(network.minDailyBudget)} a day</span>
+                      <span className="block text-[12px] text-mute">
+                        {network.needsConnection ? 'Minimum budget set by the network' : `Minimum ${rupees(network.minDailyBudget)} a day`}
+                      </span>
+                      {network.needsConnection && !connections.some((c) => c.networkKey === network.key && c.ready) ? (
+                        <span className="block text-[12px] text-danger">
+                          Not connected.{' '}
+                          <Link href="/settings" className="font-semibold text-brand">
+                            Connect in Settings
+                          </Link>
+                        </span>
+                      ) : null}
+                      {network.objectives && !network.objectives.includes(campaign.objective) ? (
+                        <span className="block text-[12px] text-danger">This campaign goal can&apos;t run here yet.</span>
+                      ) : null}
                     </span>
                     <Toggle
                       label={network.name}
@@ -393,7 +414,7 @@ function CreateFlow() {
                     />
                   </div>
                 ))}
-                <p className="mt-1 text-[12px] text-mute">Meta, Google and Oyklane stores appear here as they are connected.</p>
+                <p className="mt-1 text-[12px] text-mute">Google and Oyklane&apos;s own ad network will appear here as they open.</p>
               </Section>
 
               <Section title="Audience" hint="Who should see this ad.">
