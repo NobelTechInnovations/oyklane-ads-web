@@ -147,7 +147,10 @@ export interface Connection {
   summary: string;
   action: string | null;
   setupUrl: string | null;
-  partnerBusinessId: string | null;
+  /** What direct sellers add or accept: Oyklane's Meta Business ID or Google manager account ID. */
+  partnerId: string | null;
+  /** Direct sellers enter a Page ID too (Meta). */
+  needsPage: boolean;
   account: { id: string; name: string | null; currency: string | null; timezone: string | null } | null;
   page: { id: string; name: string | null; ready: boolean } | null;
   instagramId: string | null;
@@ -162,9 +165,65 @@ export interface InsightNumbers {
   ctr: number | null;
   cpc: string | null;
   cpm: string | null;
+  /** Purchases, as the network counts them. */
+  conversions: number;
+  conversionValue: string;
+  /** Purchase value per unit spent. */
+  roas: number | null;
+  cpa: string | null;
+}
+
+/** A campaign, ad set or ad the seller made in the network itself. */
+export interface ImportedItem {
+  networkKey: string;
+  madeIn: string;
+  kind: 'campaign' | 'ad_set' | 'ad';
+  externalId: string;
+  parentId: string | null;
+  campaignId: string;
+  name: string;
+  status: 'active' | 'paused' | 'archived';
+  networkStatus: string;
+  objective: string | null;
+  budget: { type: 'daily' | 'lifetime'; amount: string } | null;
+  startsAt: string | null;
+  endsAt: string | null;
+  details: { audience?: string | null; thumbnailUrl?: string | null; headline?: string | null; text?: string | null; link?: string | null; review?: string };
+}
+
+export interface BreakdownRow {
+  label: string;
+  spend: string;
+  impressions: number;
+  reach: number;
+  clicks: number;
+  conversions: number;
+  conversionValue: string;
+}
+
+export interface PixelEvents {
+  id: string;
+  name: string;
+  lastFiredAt: string | null;
+  events: { name: string; count: number }[];
+}
+
+export interface AudienceRow {
+  id: string;
+  name: string;
+  type: string;
+  sizeLow: number | null;
+  sizeHigh: number | null;
+  status: string | null;
 }
 
 export interface Insights {
   currency: string | null;
   items: (InsightNumbers & { id: string; networks: (InsightNumbers & { networkKey: string })[] })[];
+}
+
+/** How the business shows in ads that need it (Google). */
+export interface BusinessProfile {
+  businessName: string | null;
+  logoAssetId: string | null;
 }
