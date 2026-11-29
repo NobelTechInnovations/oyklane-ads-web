@@ -1,14 +1,15 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { Suspense, useEffect, useState } from 'react';
 import { useAccount } from '@/api/account';
 import { api } from '@/api/client';
 import { useConnections } from '@/api/connections';
 import { shortDate } from '@/api/format';
 import { errorText, unwrap } from '@/api/request';
-import type { Asset, BusinessProfile, Connection } from '@/api/types';
+import type { Asset, BusinessProfile, Connection, SignInChoice } from '@/api/types';
 import { MediaPicker } from '@/components/media-picker';
-import { Banner, Button, Field, PageHeader, Section, Status, TextInput } from '@/ui';
+import { Banner, Button, Field, PageHeader, RadioOption, Section, Status, TextInput } from '@/ui';
 
 function Row(props: { label: string; children: React.ReactNode }) {
   return (
@@ -34,23 +35,125 @@ function MetaSteps({ partnerId }: { partnerId: string | null }) {
   );
 }
 
-function GoogleSteps({ partnerId }: { partnerId: string | null }) {
+/** What Google's return to Settings means, in words. */
+const RETURNS: Record<string, { tone: 'ok' | 'info' | 'danger'; text: string }> = {
+  connected: { tone: 'ok', text: 'Google is connected.' },
+  choose: { tone: 'info', text: 'Signed in with Google. Choose the Google Ads account to advertise with.' },
+  no_accounts: { tone: 'danger', text: 'This Google login has no active Google Ads account. Create one at ads.google.com, or sign in with another login.' },
+  no_access: { tone: 'danger', text: "Google didn't give Oyklane lasting access. Sign in again and allow every permission asked for." },
+  cancelled: { tone: 'info', text: 'Google sign-in was cancelled.' },
+  expired: { tone: 'danger', text: 'That sign-in link expired. Press Continue with Google again.' },
+  failed: { tone: 'danger', text: "Google sign-in didn't finish. Try again in a minute." },
+};
+
+/** "Continue with Google", then the Google Ads account to use. */
+function GoogleConnect(props: { connection: Connection; onDone: (c: Connection) => void }) {
+  const { accountId, canEdit } = useAccount();
+  const c = props.connection;
+  const [signedIn, setSignedIn] = useState<{ email: string | null; accounts: SignInChoice[] } | null>(null);
+  const [choice, setChoice] = useState(c.account?.id ?? '');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const path = { params: { path: { accountId, networkKey: 'google' as const } } };
+
+  useEffect(() => {
+    unwrap<{ email: string | null; accounts: SignInChoice[] }>(api.GET('/v1/ad-accounts/{accountId}/connections/{networkKey}/accounts', path))
+      .then((r) => {
+        setSignedIn(r);
+        if (!choice && r.accounts.length === 1) setChoice(r.accounts[0]!.id);
+      })
+      .catch((caught) => setError(errorText(caught)));
+    // Loads once per card.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [accountId, c.ready]);
+
+  const signIn = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      const { url } = await unwrap<{ url: string }>(api.POST('/v1/ad-accounts/{accountId}/connections/{networkKey}/sign-in', path));
+      window.location.assign(url);
+    } catch (caught) {
+      setError(errorText(caught));
+      setBusy(false);
+    }
+  };
+  const use = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      props.onDone(
+        await unwrap<Connection>(
+          api.POST('/v1/ad-accounts/{accountId}/connections/{networkKey}', {
+            params: { path: { accountId, networkKey: 'google' } },
+            body: { adAccountId: choice, pageId: null },
+          }),
+        ),
+      );
+    } catch (caught) {
+      setError(errorText(caught));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const signOut = async () => {
+    setBusy(true);
+    try {
+      await unwrap(api.POST('/v1/ad-accounts/{accountId}/connections/{networkKey}/sign-out', path));
+      setSignedIn({ email: null, accounts: [] });
+      props.onDone({ ...c, ready: false, summary: 'Not connected', action: 'Sign in with Google and choose the Google Ads account to advertise with.', account: null });
+    } catch (caught) {
+      setError(errorText(caught));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const accounts = signedIn?.accounts ?? [];
   return (
-    <ol className="mb-3 list-decimal space-y-1 pl-5 text-[13px]">
-      <li>Copy your customer ID from the top of Google Ads (like 123-456-7890).</li>
-      <li>Enter it below and press Send request.</li>
-      <li>
-        In Google Ads, open <b>Admin ▸ Access and security ▸ Managers</b> and accept the request from Oyklane
-        {partnerId ? (
-          <>
-            {' '}
-            (manager account <b className="tabular-nums">{partnerId}</b>)
-          </>
+    <div className="mt-3 border-t border-line pt-3">
+      {signedIn?.email ? (
+        <p className="mb-2 text-[13px]">
+          Signed in with Google as <b>{signedIn.email}</b>.{' '}
+          {canEdit ? (
+            <button type="button" onClick={() => void signOut()} className="cursor-pointer text-[12px] font-semibold text-brand" disabled={busy}>
+              Sign out
+            </button>
+          ) : null}
+        </p>
+      ) : null}
+      {!c.ready && accounts.length > 1 ? (
+        <div className="mb-3 max-w-xl space-y-1">
+          {accounts.map((a) => (
+            <RadioOption
+              key={a.id}
+              name="google-account"
+              value={a.id}
+              title={`${a.name} · ${a.id.replace(/(\d{3})(\d{3})(\d{4})/, '$1-$2-$3')}`}
+              hint={`${a.currency} · ${a.timezone}${a.via ? ' · through your manager account' : ''}${a.test ? ' · test account' : ''}`}
+              checked={choice === a.id}
+              onChange={() => setChoice(a.id)}
+            />
+          ))}
+        </div>
+      ) : null}
+      {error ? <Banner tone="danger">{error}</Banner> : null}
+      <div className="flex flex-wrap gap-2">
+        {!c.ready && accounts.length > 0 ? (
+          <Button variant="primary" onClick={() => void use()} disabled={!canEdit || busy || !choice}>
+            {busy ? 'Checking with Google…' : 'Use this account'}
+          </Button>
         ) : null}
-        .
-      </li>
-      <li>Come back here and press Check again.</li>
-    </ol>
+        {!signedIn?.email || c.summary !== 'Connected' ? (
+          <Button variant={accounts.length > 0 && !c.ready ? 'secondary' : 'primary'} onClick={() => void signIn()} disabled={!canEdit || busy}>
+            {signedIn?.email ? 'Sign in with another Google login' : 'Continue with Google'}
+          </Button>
+        ) : null}
+      </div>
+      <p className="mt-2 text-[12px] text-mute">
+        Oyklane only manages ads in the account you choose. Google bills that account directly. You can sign out here, or remove Oyklane from your Google account at any time.
+      </p>
+    </div>
   );
 }
 
@@ -62,7 +165,6 @@ function DirectForm(props: { connection: Connection; onDone: (c: Connection) => 
   const [pageId, setPageId] = useState(c.page?.id ?? '');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const google = c.networkKey === 'google';
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -85,12 +187,12 @@ function DirectForm(props: { connection: Connection; onDone: (c: Connection) => 
 
   return (
     <form onSubmit={submit} className="mt-3 border-t border-line pt-3">
-      {google ? <GoogleSteps partnerId={c.partnerId} /> : <MetaSteps partnerId={c.partnerId} />}
+      <MetaSteps partnerId={c.partnerId} />
       <div className="grid gap-3 sm:grid-cols-2">
         <Field
-          label={google ? 'Google Ads customer ID' : 'Ad account ID'}
+          label="Ad account ID"
           htmlFor={`${c.networkKey}-account`}
-          hint={google ? 'At the top of Google Ads, e.g. 123-456-7890.' : "In Meta Ads Manager's account menu, e.g. 1234567890."}
+          hint="In Meta Ads Manager's account menu, e.g. 1234567890."
         >
           <TextInput id={`${c.networkKey}-account`} value={adAccountId} onChange={(e) => setAdAccountId(e.target.value)} disabled={!canEdit} />
         </Field>
@@ -102,7 +204,7 @@ function DirectForm(props: { connection: Connection; onDone: (c: Connection) => 
       </div>
       {error ? <Banner tone="danger">{error}</Banner> : null}
       <Button type="submit" variant="primary" disabled={!canEdit || saving || !adAccountId.trim() || (c.needsPage && !pageId.trim())}>
-        {saving ? `Checking with ${google ? 'Google' : 'Meta'}…` : google ? (c.account ? 'Save and send again' : 'Send request') : c.account ? 'Save and check again' : 'Connect'}
+        {saving ? 'Checking with Meta…' : c.account ? 'Save and check again' : 'Connect'}
       </Button>
     </form>
   );
@@ -153,7 +255,8 @@ function ConnectionCard(props: { connection: Connection; checking: boolean; onCh
           {c.checkedAt ? <Row label="Last checked">{shortDate(c.checkedAt)}</Row> : null}
         </div>
       ) : null}
-      {c.via === 'direct' ? <DirectForm connection={c} onDone={props.onDone} /> : null}
+      {c.via === 'direct' && c.signIn ? <GoogleConnect connection={c} onDone={props.onDone} /> : null}
+      {c.via === 'direct' && !c.signIn ? <DirectForm connection={c} onDone={props.onDone} /> : null}
     </div>
   );
 }
@@ -220,11 +323,20 @@ function BusinessDetails() {
   );
 }
 
+function Returned() {
+  const params = useSearchParams();
+  const result = RETURNS[params.get('google') ?? ''];
+  return result ? <Banner tone={result.tone}>{result.text}</Banner> : null;
+}
+
 export default function SettingsPage() {
   const { items, error, checking, check, replace } = useConnections();
   return (
     <>
       <PageHeader title="Settings" subtitle="Where your ads can run." />
+      <Suspense fallback={null}>
+        <Returned />
+      </Suspense>
       <Section
         title="Connections"
         hint="Oyklane publishes for you as a partner or manager on your own accounts. Your card stays with each network, which bills you directly."

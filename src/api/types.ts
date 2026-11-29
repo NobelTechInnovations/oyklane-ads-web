@@ -151,6 +151,8 @@ export interface Connection {
   partnerId: string | null;
   /** Direct sellers enter a Page ID too (Meta). */
   needsPage: boolean;
+  /** Connected by signing in with the network (Google), not by entering ids. */
+  signIn: boolean;
   account: { id: string; name: string | null; currency: string | null; timezone: string | null } | null;
   page: { id: string; name: string | null; ready: boolean } | null;
   instagramId: string | null;
@@ -226,4 +228,14 @@ export interface Insights {
 export interface BusinessProfile {
   businessName: string | null;
   logoAssetId: string | null;
+}
+
+/** A Google Ads account the seller's Google sign-in can advertise with. */
+export interface SignInChoice {
+  id: string;
+  name: string;
+  currency: string;
+  timezone: string;
+  via: string | null;
+  test: boolean;
 }
