@@ -5,7 +5,7 @@ import { Suspense, useEffect, useState } from 'react';
 import { useAccount } from '@/api/account';
 import { api } from '@/api/client';
 import { useConnections } from '@/api/connections';
-import { shortDate } from '@/api/format';
+import { money, shortDate } from '@/api/format';
 import { errorText, unwrap } from '@/api/request';
 import type { Asset, BusinessProfile, Connection, SignInChoice } from '@/api/types';
 import { MediaPicker } from '@/components/media-picker';
@@ -261,6 +261,63 @@ function ConnectionCard(props: { connection: Connection; checking: boolean; onCh
   );
 }
 
+interface Billing {
+  network: { creditLimit: string; used: string; currency: string };
+  invoices: { id: string; month: string; amount: string; currency: string; status: 'open' | 'paid'; issuedAt: string; dueAt: string }[];
+}
+
+/** Oyklane's own network is invoiced monthly, up to a credit limit. Meta and Google bill you directly. */
+function NetworkBilling() {
+  const { accountId } = useAccount();
+  const [billing, setBilling] = useState<Billing | null>(null);
+  useEffect(() => {
+    unwrap<Billing>(api.GET('/v1/ad-accounts/{accountId}/billing', { params: { path: { accountId } } }))
+      .then(setBilling)
+      .catch(() => setBilling(null));
+  }, [accountId]);
+  if (!billing) return null;
+  const { creditLimit, used, currency } = billing.network;
+  const left = BigInt(creditLimit) - BigInt(used);
+  return (
+    <Section title="Billing for Oyklane stores" hint="Ads on Oyklane stores are invoiced on the 1st of each month. Meta and Google bill your card with them directly.">
+      <div className="grid gap-2 sm:grid-cols-3">
+        <Row label="Credit limit">{money(creditLimit, currency)}</Row>
+        <Row label="Used">{money(used, currency)}</Row>
+        <Row label="Available">{money((left > BigInt(0) ? left : BigInt(0)).toString(), currency)}</Row>
+      </div>
+      {left <= BigInt(0) ? (
+        <Banner tone="danger">Your ads on Oyklane stores are paused until the open invoice is paid. Contact Oyklane support to pay or raise the limit.</Banner>
+      ) : null}
+      {billing.invoices.length ? (
+        <table className="mt-2 w-full text-[13px]">
+          <thead>
+            <tr className="border-b border-line text-left text-mute">
+              <th className="py-1.5 font-medium">Month</th>
+              <th className="py-1.5 font-medium">Amount</th>
+              <th className="py-1.5 font-medium">Due</th>
+              <th className="py-1.5 font-medium">Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {billing.invoices.map((i) => (
+              <tr key={i.id} className="border-b border-line last:border-0">
+                <td className="py-1.5">{new Date(`${i.month}-01T00:00:00Z`).toLocaleDateString(undefined, { month: 'long', year: 'numeric', timeZone: 'UTC' })}</td>
+                <td className="py-1.5">{money(i.amount, i.currency)}</td>
+                <td className="py-1.5">{shortDate(i.dueAt)}</td>
+                <td className="py-1.5">
+                  <Status tone={i.status === 'paid' ? 'ok' : 'warn'}>{i.status === 'paid' ? 'Paid' : 'Open'}</Status>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : (
+        <p className="mt-2 text-[13px] text-mute">No invoices yet.</p>
+      )}
+    </Section>
+  );
+}
+
 /** The business name and logo Google shows in every ad. */
 function BusinessDetails() {
   const { accountId, canEdit } = useAccount();
@@ -346,9 +403,10 @@ export default function SettingsPage() {
         {(items ?? []).map((connection) => (
           <ConnectionCard key={connection.networkKey} connection={connection} checking={checking} onCheck={() => void check()} onDone={replace} />
         ))}
-        <p className="mt-2 text-[12px] text-mute">Oyklane&apos;s own ad network will appear here as it opens.</p>
+        <p className="mt-2 text-[12px] text-mute">Oyklane stores need no connection: your ads show on stores that allow ads, invoiced monthly.</p>
       </Section>
       <BusinessDetails />
+      <NetworkBilling />
     </>
   );
 }

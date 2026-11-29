@@ -135,6 +135,8 @@ export interface Network {
   objectives?: Objective[];
   callsToAction?: CallToAction[];
   needsConnection?: boolean;
+  minHeadlines?: number;
+  requiresDescription?: boolean;
 }
 
 /** One network and what it still needs, from Settings ▸ Connections. */
@@ -239,3 +241,40 @@ export interface SignInChoice {
   via: string | null;
   test: boolean;
 }
+
+/** A website with the Oyk Tag. */
+export interface TrackedSite {
+  id: string;
+  name: string;
+  domains: string[];
+  tagId: string;
+  metaPixelId: string | null;
+  forwardMeta: boolean;
+  forwardGoogle: boolean;
+  lastEventAt: string | null;
+  createdAt: string;
+  /** What to paste into the website's <head>. */
+  snippet: string;
+}
+
+export type Channel = 'meta' | 'google' | 'oyklane' | 'search' | 'social' | 'email' | 'referral' | 'direct';
+
+export interface TrackingSummary {
+  events: { name: string; count: number; visitors: number }[];
+  conversions: { channel: Channel; purchases: number; value: string; leads: number; visitors: number }[];
+  byAd: { adId: string; purchases: number; value: string; leads: number }[];
+  daily: { date: string; visitors: number; purchases: number; value: string }[];
+}
+
+export interface TrackedEventRow {
+  eventId: string;
+  name: string;
+  url: string;
+  channel: Channel;
+  value: string | null;
+  currency: string | null;
+  orderId: string | null;
+  receivedAt: string;
+}
+
+export type Segments = Record<'visitors_30d' | 'viewers_30d' | 'cart_abandoners_14d' | 'purchasers_180d', number>;

@@ -26,6 +26,9 @@ function domainOf(url: string): string {
 
 /** A neutral feed and story frame, not any network's branded screen. */
 export function AdPreview(props: {
+  /** Google is on: show its Search and Display placements too. */
+  google?: boolean;
+  headlines?: string[];
   accountId: string;
   pageName: string;
   asset: Asset | null;
@@ -36,7 +39,9 @@ export function AdPreview(props: {
   destinationUrl: string;
 }) {
   const [placement, setPlacement] = useState('Feed');
-  const ratio = PLACEMENTS[placement]!;
+  const placements = [...Object.keys(PLACEMENTS), ...(props.google ? ['Search', 'Display'] : [])];
+  const ratio = PLACEMENTS[placement] ?? 'landscape';
+  const headlines = props.headlines?.length ? props.headlines : [props.headline || 'Your headline'];
   const image = props.asset ? (
     <img src={assetUrl(props.asset, ratio)} alt="" className="h-full w-full object-cover" />
   ) : (
@@ -49,9 +54,32 @@ export function AdPreview(props: {
   return (
     <div>
       <div className="mb-3">
-        <Tabs items={Object.keys(PLACEMENTS)} active={placement} onChange={setPlacement} />
+        <Tabs items={placements} active={placements.includes(placement) ? placement : 'Feed'} onChange={setPlacement} />
       </div>
-      {placement === 'Story' ? (
+      {placement === 'Search' && props.google ? (
+        <div className="rounded-xl border border-line bg-white p-4">
+          <div className="text-xs text-ink">
+            <b>Sponsored</b>
+          </div>
+          <div className="mt-1 flex items-center gap-2 text-xs text-mute">
+            <span className="grid h-5 w-5 place-items-center rounded-full bg-soft text-[10px] font-bold">{props.pageName.slice(0, 1).toUpperCase()}</span>
+            <span className="truncate">{domainOf(props.destinationUrl)}</span>
+          </div>
+          <div className="mt-1 text-[17px] leading-snug text-[#1a0dab]">{headlines.slice(0, 3).join(' | ')}</div>
+          <p className="mt-1 line-clamp-2 text-sm text-ink/80">{[props.description, props.primaryText].filter(Boolean).join(' ')}</p>
+        </div>
+      ) : placement === 'Display' && props.google ? (
+        <div className="overflow-hidden rounded-xl border border-line bg-white">
+          <div className="aspect-[1.91/1]">{image}</div>
+          <div className="flex items-center justify-between gap-3 p-3">
+            <span className="min-w-0">
+              <b className="block truncate text-sm">{props.primaryText || headlines[0]}</b>
+              <span className="block truncate text-xs text-mute">{props.pageName} · Ad</span>
+            </span>
+            <span className="grid h-8 w-8 flex-none place-items-center rounded-full bg-brand text-white">›</span>
+          </div>
+        </div>
+      ) : placement === 'Story' ? (
         <div className="relative mx-auto aspect-[9/16] w-[260px] overflow-hidden rounded-2xl bg-black text-white">
           {image}
           <div className="absolute inset-x-0 top-0 flex items-center gap-2 bg-gradient-to-b from-black/60 p-3 text-sm">

@@ -52,6 +52,8 @@ interface Ids {
 interface AdSetForm {
   name: string;
   networks: string[];
+  /** Each network's share of the budget in percent; null splits it evenly. */
+  split: Record<string, number> | null;
   budgetType: AdSet['budgetType'];
   budget: string;
   startsAt: string;
@@ -76,6 +78,7 @@ interface AdForm {
 const NEW_AD_SET: AdSetForm = {
   name: 'Ad set 1',
   networks: [],
+  split: null,
   budgetType: 'daily',
   budget: '500',
   startsAt: '',
@@ -94,6 +97,9 @@ const goalName = (objective: Objective) => GOALS.find((g) => g.value === objecti
 const adSetForm = (s: AdSet): AdSetForm => ({
   name: s.name,
   networks: s.networks.map((n) => n.key),
+  split: s.networks.every((n) => n.budgetPercent !== null)
+    ? Object.fromEntries(s.networks.map((n) => [n.key, n.budgetPercent!]))
+    : null,
   budgetType: s.budgetType,
   budget: microsToInput(s.budget),
   startsAt: toLocalInput(s.startsAt),
@@ -139,6 +145,7 @@ function CreateFlow() {
   const [media, setMedia] = useState<Asset[]>([]);
   const [catalog, setCatalog] = useState<Network[]>([]);
   const [connections, setConnections] = useState<Connection[]>([]);
+  const [profileReady, setProfileReady] = useState(true);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -181,6 +188,11 @@ function CreateFlow() {
       if (!cancelled) {
         setCatalog(networks.items);
         setConnections(links.items);
+        unwrap<{ businessName: string | null; logoAssetId: string | null }>(
+          api.GET('/v1/ad-accounts/{accountId}/profile', { params: { path: { accountId } } }),
+        )
+          .then((p) => setProfileReady(Boolean(p.businessName && p.logoAssetId)))
+          .catch(() => undefined);
         setIds({ campaign: campaignId, adSet: adSetId, ad: ids.ad });
       }
     })()
@@ -262,7 +274,10 @@ function CreateFlow() {
         },
         bidStrategy: adSet.bidStrategy,
         bidAmount,
-        networks: adSet.networks.map((key) => ({ key, budgetPercent: null })),
+        networks: adSet.networks.map((key) => ({
+          key,
+          budgetPercent: adSet.split && adSet.networks.length > 1 ? (adSet.split[key] ?? 0) : null,
+        })),
       };
       const saved = ids.adSet
         ? await unwrap<AdSet>(api.PATCH('/v1/ad-accounts/{accountId}/ad-sets/{id}', { params: { path: { accountId, id: ids.adSet } }, body }))
@@ -414,7 +429,14 @@ function CreateFlow() {
                     />
                   </div>
                 ))}
-                <p className="mt-1 text-[12px] text-mute">Google and Oyklane&apos;s own ad network will appear here as they open.</p>
+                {adSet.networks.length > 1 ? (
+                  <BudgetSplit
+                    networks={catalog.filter((n) => adSet.networks.includes(n.key))}
+                    split={adSet.split}
+                    onChange={(split) => editing({ split })}
+                  />
+                ) : null}
+                <p className="mt-1 text-[12px] text-mute">Oyklane stores show your ad as sponsored products, in search and on banners, on stores that allow ads.</p>
               </Section>
 
               <Section title="Audience" hint="Who should see this ad.">
@@ -666,6 +688,8 @@ function CreateFlow() {
           <div className="rounded-lg border border-line bg-white p-3">
           <h2 className="mb-2 text-[14px] font-semibold">Ad preview</h2>
           <AdPreview
+            google={adSet.networks.includes('google')}
+            headlines={ad.headlines.filter((h) => h.trim())}
             accountId={accountId}
             pageName={organisationName}
             asset={media[0] ?? null}
@@ -692,7 +716,7 @@ function CreateFlow() {
           ) : null}
           {step === 2 ? (
             <div className="rounded-lg border border-line bg-white p-3">
-              <Readiness networks={chosen} media={media} ad={ad} />
+              <Readiness networks={chosen} media={media} ad={ad} objective={campaign.objective} connections={connections} profileReady={profileReady} />
             </div>
           ) : null}
           <div className="rounded-lg border border-line bg-white p-3">
@@ -732,23 +756,45 @@ function Row(props: { label: string; children: ReactNode }) {
 }
 
 /** Per network: what still stops this ad, and tips. Submitting enforces the same rules. */
-function Readiness(props: { networks: Network[]; media: Asset[]; ad: AdForm }) {
+function Readiness(props: {
+  networks: Network[];
+  media: Asset[];
+  ad: AdForm;
+  objective: Objective;
+  connections: Connection[];
+  profileReady: boolean;
+}) {
   if (props.networks.length === 0) return null;
+  const { ad } = props;
+  const headlines = ad.headlines.filter((h) => h.trim());
   return (
     <>
       <h2 className="text-[14px] font-semibold">Ready for each network</h2>
       {props.networks.map((network) => {
         const issues: Pick<AssetIssue, 'severity' | 'message'>[] = [];
-        if (props.media.length === 0) issues.push({ severity: 'error', message: 'Add at least one image.' });
+        const error = (message: string) => issues.push({ severity: 'error', message });
+        if (network.needsConnection && !props.connections.some((c) => c.networkKey === network.key && c.ready)) {
+          error('Not connected yet. Connect it in Settings.');
+        }
+        if (network.objectives && !network.objectives.includes(props.objective)) error("Can't run this campaign goal yet.");
+        if (props.media.length === 0) error('Add at least one image.');
         for (const asset of props.media) {
           for (const issue of asset.issues.filter((i) => i.network === network.key)) {
             issues.push({ severity: issue.severity, message: `${asset.name}: ${issue.message}` });
           }
         }
-        if (!/^https:\/\/\S+\.\S+/.test(props.ad.destinationUrl)) issues.push({ severity: 'error', message: 'Add your website link (https://…).' });
-        if (!props.ad.headlines.some((h) => h.trim()) && !props.ad.primaryText.trim()) {
-          issues.push({ severity: 'warning', message: 'Add a headline or main text.' });
+        if (!/^https:\/\/\S+\.\S+/.test(ad.destinationUrl)) error('Add your website link (https://…).');
+        if (network.minHeadlines && headlines.length < network.minHeadlines) {
+          error(`Add at least ${network.minHeadlines} headlines (${headlines.length} so far).`);
         }
+        const long = headlines.filter((h) => h.length > network.headlineMaxLength).length;
+        if (long) error(`${long} headline${long > 1 ? 's are' : ' is'} over ${network.headlineMaxLength} characters.`);
+        if (ad.primaryText.length > network.primaryTextMaxLength) error(`Main text is over ${network.primaryTextMaxLength} characters.`);
+        if (network.requiresDescription && !ad.description.trim()) error('Add a description.');
+        if (ad.description.length > network.descriptionMaxLength) error(`Description is over ${network.descriptionMaxLength} characters.`);
+        if (network.callsToAction && !network.callsToAction.includes(ad.cta)) error("Can't show this button yet. Choose another.");
+        if (network.key === 'google' && !props.profileReady) error('Add your business name and logo in Settings ▸ Business details.');
+        if (!headlines.length && !ad.primaryText.trim()) issues.push({ severity: 'warning', message: 'Add a headline or main text.' });
         const blocking = issues.some((i) => i.severity === 'error');
         return (
           <div key={network.key} className="mt-2">
@@ -766,5 +812,43 @@ function Readiness(props: { networks: Network[]; media: Asset[]; ad: AdForm }) {
         );
       })}
     </>
+  );
+}
+
+/** How the ad set budget is shared between networks. */
+function BudgetSplit(props: { networks: Network[]; split: Record<string, number> | null; onChange: (split: Record<string, number> | null) => void }) {
+  const even = Math.floor(100 / props.networks.length);
+  const custom = props.split !== null;
+  const total = props.networks.reduce((t, n) => t + (props.split?.[n.key] ?? 0), 0);
+  const startCustom = () =>
+    props.onChange(Object.fromEntries(props.networks.map((n, i) => [n.key, i === 0 ? 100 - even * (props.networks.length - 1) : even])));
+  return (
+    <div className="mt-3 rounded-md border border-line p-3">
+      <div className="mb-2 text-[13px] font-semibold">Budget between networks</div>
+      <div className="space-y-1">
+        <RadioOption name="split" value="even" title="Split evenly" hint="Each network gets the same share." checked={!custom} onChange={() => props.onChange(null)} />
+        <RadioOption name="split" value="custom" title="Set a share per network" hint="The shares must add up to 100%." checked={custom} onChange={startCustom} />
+      </div>
+      {custom ? (
+        <div className="mt-2 grid gap-2 sm:grid-cols-2">
+          {props.networks.map((n) => (
+            <label key={n.key} className="flex items-center gap-2 text-[13px]">
+              <span className="min-w-0 flex-1 truncate">{n.name}</span>
+              <TextInput
+                aria-label={`${n.name} share`}
+                className="w-20 text-right"
+                inputMode="numeric"
+                value={String(props.split?.[n.key] ?? 0)}
+                onChange={(e) => props.onChange({ ...props.split, [n.key]: Math.max(0, Math.min(100, Number(e.target.value.replace(/\D/g, '')) || 0)) })}
+              />
+              <span>%</span>
+            </label>
+          ))}
+          <p className={'sm:col-span-2 text-[12px] ' + (total === 100 ? 'text-mute' : 'text-danger')}>
+            {total === 100 ? 'Adds up to 100%.' : `Adds up to ${total}%. Make it 100%.`}
+          </p>
+        </div>
+      ) : null}
+    </div>
   );
 }

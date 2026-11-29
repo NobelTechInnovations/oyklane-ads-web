@@ -65,7 +65,7 @@ export default function EventsPage() {
   const [networkKey, setNetworkKey] = useState('meta');
   return (
     <>
-      <PageHeader title="Events" subtitle="What your Pixel and datasets have received." />
+      <PageHeader title="Network events" subtitle="What your Meta Pixel and Google conversions have received, as each network counts them." />
       <NetworkGate networkKey={networkKey} onChange={setNetworkKey}>
         {(connection) => <Events connection={connection} />}
       </NetworkGate>

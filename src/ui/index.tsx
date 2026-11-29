@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { WORDMARK_D, WORDMARK_H, WORDMARK_W } from './oyklane-wordmark';
 import type {
   ButtonHTMLAttributes,
   InputHTMLAttributes,
@@ -9,12 +10,21 @@ import type {
   TextareaHTMLAttributes,
 } from 'react';
 
-/** "oyklane" wordmark with the Ads tag. */
-export function Logo(props: { tag?: string; className?: string }) {
+/** The oyklane wordmark (as on oyklane.com) with an "Ads" badge. */
+export function Logo(props: { tag?: string; className?: string; height?: number }) {
+  const height = props.height ?? 22;
   return (
-    <span className={'inline-flex items-center gap-1.5 ' + (props.className ?? '')}>
-      <span className="text-[19px] font-extrabold tracking-tight text-brand">oyklane</span>
-      <span className="rounded bg-lime px-1.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-brand">
+    <span className={'inline-flex items-center gap-1.5 text-brand ' + (props.className ?? '')}>
+      <svg
+        width={Math.round((height * WORDMARK_W) / WORDMARK_H)}
+        height={height}
+        viewBox={`0 0 ${WORDMARK_W} ${WORDMARK_H}`}
+        role="img"
+        aria-label="oyklane"
+      >
+        <path d={WORDMARK_D} fill="currentColor" fillRule="evenodd" />
+      </svg>
+      <span className="rounded-full bg-lime px-2 py-0.5 text-[11px] font-bold leading-none tracking-wide text-brand">
         {props.tag ?? 'Ads'}
       </span>
     </span>
