@@ -9,6 +9,7 @@ import { count, dayString, money, percent } from '@/api/format';
 import { unwrap } from '@/api/request';
 import type { Asset, Campaign, Insights, Page } from '@/api/types';
 import { Delivery } from '@/components/delivery';
+import { RecommendationsPanel } from '@/components/recommendations';
 import { DataTable, PageHeader, Section, Stat } from '@/ui';
 
 
@@ -73,6 +74,10 @@ export default function HomePage() {
         {stats.map((stat) => (
           <Stat key={stat.label} label={stat.label} value={stat.value} note={any ? undefined : 'After your first ad runs'} />
         ))}
+      </div>
+
+      <div className="mt-3">
+        <RecommendationsPanel currency={currency} />
       </div>
 
       <div className="mt-3 grid gap-3 xl:grid-cols-[minmax(0,1fr)_360px]">

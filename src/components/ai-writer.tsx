@@ -24,6 +24,12 @@ const LANGUAGES = [
   ['kn', 'Kannada'],
   ['ml', 'Malayalam'],
   ['pa', 'Punjabi'],
+  ['es', 'Spanish'],
+  ['fr', 'French'],
+  ['de', 'German'],
+  ['pt', 'Portuguese'],
+  ['ar', 'Arabic'],
+  ['id', 'Indonesian'],
 ] as const;
 const TONES = ['friendly', 'premium', 'urgent', 'informative'] as const;
 

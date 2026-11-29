@@ -279,7 +279,7 @@ function NetworkBilling() {
   const { creditLimit, used, currency } = billing.network;
   const left = BigInt(creditLimit) - BigInt(used);
   return (
-    <Section title="Billing for Oyklane stores" hint="Ads on Oyklane stores are invoiced on the 1st of each month. Meta and Google bill your card with them directly.">
+    <Section id="billing" title="Billing for Oyklane stores" hint="Ads on Oyklane stores are invoiced on the 1st of each month. Meta and Google bill your card with them directly.">
       <div className="grid gap-2 sm:grid-cols-3">
         <Row label="Credit limit">{money(creditLimit, currency)}</Row>
         <Row label="Used">{money(used, currency)}</Row>

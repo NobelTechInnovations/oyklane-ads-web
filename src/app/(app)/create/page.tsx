@@ -15,6 +15,7 @@ import { AiWriter } from '@/components/ai-writer';
 import { Delivery } from '@/components/delivery';
 import { LocationPicker } from '@/components/location-picker';
 import { MediaPicker } from '@/components/media-picker';
+import { PolicyCheck } from '@/components/policy-check';
 import { Banner, Button, Field, Modal, RadioOption, Section, Select, Status, TextArea, TextInput, Toggle } from '@/ui';
 
 const STEPS = ['Campaign', 'Ad set', 'Ad'] as const;
@@ -717,6 +718,14 @@ function CreateFlow() {
           {step === 2 ? (
             <div className="rounded-lg border border-line bg-white p-3">
               <Readiness networks={chosen} media={media} ad={ad} objective={campaign.objective} connections={connections} profileReady={profileReady} />
+              <PolicyCheck
+                accountId={accountId}
+                networks={chosen.map((n) => n.key)}
+                headlines={ad.headlines}
+                primaryText={ad.primaryText}
+                description={ad.description}
+                link={ad.destinationUrl}
+              />
             </div>
           ) : null}
           <div className="rounded-lg border border-line bg-white p-3">
