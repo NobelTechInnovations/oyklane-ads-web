@@ -285,7 +285,9 @@ function NetworkBilling() {
         <Row label="Used">{money(used, currency)}</Row>
         <Row label="Available">{money((left > BigInt(0) ? left : BigInt(0)).toString(), currency)}</Row>
       </div>
-      {left <= BigInt(0) ? (
+      {billing.invoices.some((i) => i.status === 'open' && new Date(i.dueAt).getTime() < Date.now()) ? (
+        <Banner tone="danger">An invoice is overdue, so your ads on Oyklane stores are paused. They start again once it is paid.</Banner>
+      ) : left <= BigInt(0) ? (
         <Banner tone="danger">Your ads on Oyklane stores are paused until the open invoice is paid. Contact Oyklane support to pay or raise the limit.</Banner>
       ) : null}
       {billing.invoices.length ? (
@@ -305,7 +307,13 @@ function NetworkBilling() {
                 <td className="py-1.5">{money(i.amount, i.currency)}</td>
                 <td className="py-1.5">{shortDate(i.dueAt)}</td>
                 <td className="py-1.5">
-                  <Status tone={i.status === 'paid' ? 'ok' : 'warn'}>{i.status === 'paid' ? 'Paid' : 'Open'}</Status>
+                  {i.status === 'paid' ? (
+                    <Status tone="ok">Paid</Status>
+                  ) : new Date(i.dueAt).getTime() < Date.now() ? (
+                    <Status tone="danger">Overdue</Status>
+                  ) : (
+                    <Status tone="warn">Open</Status>
+                  )}
                 </td>
               </tr>
             ))}
@@ -403,7 +411,7 @@ export default function SettingsPage() {
         {(items ?? []).map((connection) => (
           <ConnectionCard key={connection.networkKey} connection={connection} checking={checking} onCheck={() => void check()} onDone={replace} />
         ))}
-        <p className="mt-2 text-[12px] text-mute">Oyklane stores need no connection: your ads show on stores that allow ads, invoiced monthly.</p>
+        <p className="mt-2 text-[12px] text-mute">Oyklane stores need no connection: Oyklane checks each ad (usually within a working day), then it shows on stores that allow ads. Invoiced monthly.</p>
       </Section>
       <BusinessDetails />
       <NetworkBilling />
