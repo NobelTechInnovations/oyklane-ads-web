@@ -37,7 +37,7 @@ export const fromLocalInput = (value: string) => (value ? new Date(value).toISOS
 
 export function shortDate(iso: string | null): string {
   if (!iso) return '';
-  return new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+  return new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 }
 
 /** Micros in the account currency, e.g. "₹1,250.50" or "$12.40". */

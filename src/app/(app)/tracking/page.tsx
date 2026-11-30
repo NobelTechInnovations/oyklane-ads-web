@@ -8,9 +8,10 @@ import { useConnections } from '@/api/connections';
 import { count, money, percent, shortDate } from '@/api/format';
 import { errorText, unwrap } from '@/api/request';
 import type { Ad, Channel, Page, PixelEvents, Segments, TrackedEventRow, TrackedSite, TrackingSummary } from '@/api/types';
+import { ServerEvents } from '@/components/server-events';
 import { Banner, Button, DataTable, Field, PageHeader, Section, Select, Stat, Status, Tabs, TextInput, Toggle } from '@/ui';
 
-const TABS = ['Overview', 'Install', 'Audiences', 'Send to networks'] as const;
+const TABS = ['Overview', 'Install', 'Server events', 'Audiences', 'Send to networks'] as const;
 type Tab = (typeof TABS)[number];
 const RANGES = { '7': 'Last 7 days', '30': 'Last 30 days', '90': 'Last 90 days' } as const;
 const CHANNELS: Record<Channel, string> = {
@@ -433,6 +434,7 @@ export default function TrackingPage() {
           </div>
           {tab === 'Overview' ? <Overview site={site} days={days} currency={currency} /> : null}
           {tab === 'Install' ? <Install site={site} /> : null}
+          {tab === 'Server events' ? <ServerEvents site={site} /> : null}
           {tab === 'Audiences' ? <Audiences site={site} /> : null}
           {tab === 'Send to networks' ? <SendToNetworks site={site} onSaved={replace} /> : null}
         </>

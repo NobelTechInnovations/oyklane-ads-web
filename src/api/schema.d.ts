@@ -1460,7 +1460,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/n/serve": {
+    "/v1/network/serve": {
         parameters: {
             query?: never;
             header?: never;
@@ -1509,7 +1509,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/n/orders": {
+    "/v1/network/orders": {
         parameters: {
             query?: never;
             header?: never;
@@ -1570,7 +1570,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/n/publishers/{storeId}/earnings": {
+    "/v1/network/publishers/{storeId}/earnings": {
         parameters: {
             query?: never;
             header?: never;
@@ -1634,6 +1634,424 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ad-accounts/{accountId}/conversions/actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Conversion actions (the defaults are made on first read) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    accountId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        /** Add a conversion action */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    accountId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        name?: string;
+                        eventName?: string;
+                        urlContains?: string | null;
+                        /** @enum {string} */
+                        category?: "purchase" | "lead" | "sign_up" | "add_to_cart" | "begin_checkout" | "contact" | "subscribe" | "page_view" | "other";
+                        /** @enum {string} */
+                        counting?: "every" | "one";
+                        clickWindowDays?: number;
+                        /** @enum {string} */
+                        valueMode?: "event" | "fixed" | "none";
+                        fixedValue?: string | null;
+                        primary?: boolean;
+                        /** @enum {string} */
+                        status?: "active" | "archived";
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ad-accounts/{accountId}/conversions/actions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change a conversion action (status "archived" stops it counting) */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    accountId: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        name?: string;
+                        eventName?: string;
+                        urlContains?: string | null;
+                        /** @enum {string} */
+                        category?: "purchase" | "lead" | "sign_up" | "add_to_cart" | "begin_checkout" | "contact" | "subscribe" | "page_view" | "other";
+                        /** @enum {string} */
+                        counting?: "every" | "one";
+                        clickWindowDays?: number;
+                        /** @enum {string} */
+                        valueMode?: "event" | "fixed" | "none";
+                        fixedValue?: string | null;
+                        primary?: boolean;
+                        /** @enum {string} */
+                        status?: "active" | "archived";
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/v1/ad-accounts/{accountId}/conversions/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Each conversion action: conversions, value, by channel and by ad */
+        get: {
+            parameters: {
+                query?: {
+                    days?: number;
+                };
+                header?: never;
+                path: {
+                    accountId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ad-accounts/{accountId}/tracking/sites/{siteId}/keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Conversions API keys of a website */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    accountId: string;
+                    siteId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        /** Make a key; the secret is in this answer only */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    accountId: string;
+                    siteId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @default  */
+                        name?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ad-accounts/{accountId}/tracking/sites/{siteId}/keys/{keyId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Revoke a key */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    accountId: string;
+                    siteId: string;
+                    keyId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ad-accounts/{accountId}/tracking/sites/{siteId}/test-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check events as the Conversions API would, without a key; nothing is stored */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    accountId: string;
+                    siteId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        events: {
+                            event_name: string;
+                            event_id?: string | null;
+                            event_time?: number | null;
+                            event_source_url?: string | null;
+                            referrer_url?: string | null;
+                            action_source?: ("website" | "app" | "phone_call" | "chat" | "email" | "physical_store" | "system_generated" | "other") | null;
+                            user_data?: {
+                                em?: string | null;
+                                ph?: string | null;
+                                external_id?: string | null;
+                                visitor_id?: string | null;
+                                client_ip_address?: string | null;
+                                client_user_agent?: string | null;
+                                fbc?: string | null;
+                            };
+                            custom_data?: {
+                                value?: number | null;
+                                currency?: string | null;
+                                order_id?: string | null;
+                                contents?: {
+                                    id: string;
+                                    quantity?: number;
+                                    item_price?: number;
+                                }[];
+                            };
+                            click?: {
+                                [key: string]: unknown;
+                            };
+                        }[];
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/conversions/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Conversions API: send events from your server
+         * @description Up to 100 events. Each is checked on its own and answered with its status and notes. Email and phone may be sent as SHA-256 or as text (hashed on arrival). With validate_only, nothing is stored.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        events: {
+                            event_name: string;
+                            event_id?: string | null;
+                            event_time?: number | null;
+                            event_source_url?: string | null;
+                            referrer_url?: string | null;
+                            action_source?: ("website" | "app" | "phone_call" | "chat" | "email" | "physical_store" | "system_generated" | "other") | null;
+                            user_data?: {
+                                em?: string | null;
+                                ph?: string | null;
+                                external_id?: string | null;
+                                visitor_id?: string | null;
+                                client_ip_address?: string | null;
+                                client_user_agent?: string | null;
+                                fbc?: string | null;
+                            };
+                            custom_data?: {
+                                value?: number | null;
+                                currency?: string | null;
+                                order_id?: string | null;
+                                contents?: {
+                                    id: string;
+                                    quantity?: number;
+                                    item_price?: number;
+                                }[];
+                            };
+                            click?: {
+                                [key: string]: unknown;
+                            };
+                        }[];
+                        /** @default false */
+                        validate_only?: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;

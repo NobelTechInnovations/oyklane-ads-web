@@ -1,11 +1,12 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useAccount } from '@/api/account';
 import { api } from '@/api/client';
 import { shortDate } from '@/api/format';
 import { errorText, unwrap } from '@/api/request';
-import type { Connection, PixelEvents } from '@/api/types';
+import type { Connection, PixelEvents, TrackingSummary } from '@/api/types';
 import { NetworkGate } from '@/components/network-gate';
 import { Banner, Button, DataTable, PageHeader, Section, Status } from '@/ui';
 
@@ -61,11 +62,50 @@ function Events({ connection }: { connection: Connection }) {
   );
 }
 
+/** Oyklane's own events: Oyk Tag, Conversions API and store orders, across every website. */
+function OyklaneEvents() {
+  const { accountId } = useAccount();
+  const [summary, setSummary] = useState<TrackingSummary | null>(null);
+  useEffect(() => {
+    unwrap<TrackingSummary>(api.GET('/v1/ad-accounts/{accountId}/tracking/summary', { params: { path: { accountId }, query: { days: 7 } } }))
+      .then(setSummary)
+      .catch(() => setSummary(null));
+  }, [accountId]);
+  return (
+    <Section
+      title="Oyklane"
+      hint="Events from the Oyk Tag, your server (Conversions API) and your Oyklane store, last 7 days."
+      actions={
+        <span className="flex gap-3 text-[12px] font-semibold">
+          <Link href="/tracking" className="text-brand">
+            Tracking
+          </Link>
+          <Link href="/conversions" className="text-brand">
+            Conversions
+          </Link>
+        </span>
+      }
+    >
+      {summary && summary.events.length ? (
+        <DataTable
+          columns={['Event', 'Last 7 days', 'People']}
+          leftColumns={1}
+          minWidth={320}
+          rows={summary.events.map((e) => [e.name, e.count.toLocaleString(), e.visitors.toLocaleString()])}
+        />
+      ) : (
+        <p className="text-[13px] text-mute">{summary ? 'No events in the last 7 days.' : 'Loading…'}</p>
+      )}
+    </Section>
+  );
+}
+
 export default function EventsPage() {
   const [networkKey, setNetworkKey] = useState('meta');
   return (
     <>
-      <PageHeader title="Network events" subtitle="What your Meta Pixel and Google conversions have received, as each network counts them." />
+      <PageHeader title="Network events" subtitle="What Oyklane, your Meta Pixel and your Google conversions have received, as each counts them." />
+      <OyklaneEvents />
       <NetworkGate networkKey={networkKey} onChange={setNetworkKey}>
         {(connection) => <Events connection={connection} />}
       </NetworkGate>
