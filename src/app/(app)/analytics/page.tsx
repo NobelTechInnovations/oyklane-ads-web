@@ -7,6 +7,7 @@ import { count, dayString, money, percent } from '@/api/format';
 import { errorText, unwrap } from '@/api/request';
 import type { BreakdownRow, Connection } from '@/api/types';
 import { NetworkGate } from '@/components/network-gate';
+import { AskData } from '@/components/ask-data';
 import { Banner, Button, DataTable, PageHeader, Select, Tabs } from '@/ui';
 
 const DIMENSIONS = { age: 'Age', gender: 'Gender', country: 'Country', region: 'Region', placement: 'Placement', device: 'Device' } as const;
@@ -93,6 +94,7 @@ export default function AnalyticsPage() {
           </Select>
         }
       />
+      <AskData />
       <NetworkGate networkKey={networkKey} onChange={setNetworkKey}>
         {(connection) => (
           <>

@@ -9,7 +9,7 @@ import { money, shortDate } from '@/api/format';
 import { errorText, unwrap } from '@/api/request';
 import type { Asset, BusinessProfile, Connection, SignInChoice } from '@/api/types';
 import { MediaPicker } from '@/components/media-picker';
-import { Banner, Button, Field, PageHeader, RadioOption, Section, Status, TextInput } from '@/ui';
+import { Banner, Button, Field, PageHeader, RadioOption, Section, Status, TextInput, Toggle } from '@/ui';
 
 function Row(props: { label: string; children: React.ReactNode }) {
   return (
@@ -415,6 +415,40 @@ export default function SettingsPage() {
       </Section>
       <BusinessDetails />
       <NetworkBilling />
+      <Notifications />
     </>
+  );
+}
+
+/** Settings ▸ Notifications: the Monday summary email to owners and admins. */
+function Notifications() {
+  const { accountId, canEdit } = useAccount();
+  const [on, setOn] = useState<boolean | null>(null);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    unwrap<{ weeklySummary: boolean }>(api.GET('/v1/ad-accounts/{accountId}/notifications', { params: { path: { accountId } } }))
+      .then((r) => setOn(r.weeklySummary))
+      .catch((e) => setError(errorText(e)));
+  }, [accountId]);
+  const change = async (next: boolean) => {
+    setError('');
+    try {
+      const r = await unwrap<{ weeklySummary: boolean }>(
+        api.PUT('/v1/ad-accounts/{accountId}/notifications', { params: { path: { accountId } }, body: { weeklySummary: next } }),
+      );
+      setOn(r.weeklySummary);
+    } catch (e) {
+      setError(errorText(e));
+    }
+  };
+  return (
+    <Section id="notifications" title="Notifications" hint="Alerts (an ad refused, credit used up, the tag silent) are always emailed to owners and admins.">
+      {error ? <Banner tone="danger">{error}</Banner> : null}
+      {on === null ? (
+        <p className="text-[13px] text-mute">Loading…</p>
+      ) : (
+        <Toggle label="Monday summary: last week's spend, results and best campaigns" checked={on} disabled={!canEdit} onChange={(next) => void change(next)} />
+      )}
+    </Section>
   );
 }

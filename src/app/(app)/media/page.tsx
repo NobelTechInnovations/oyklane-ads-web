@@ -57,7 +57,14 @@ export default function MediaPage() {
         ))}
       </div>
       {open ? (
-        <AssetDialog accountId={accountId} asset={open} canEdit={canEdit} onClose={() => setOpen(null)} onSaved={replace} />
+        <AssetDialog
+          accountId={accountId}
+          asset={open}
+          canEdit={canEdit}
+          onClose={() => setOpen(null)}
+          onSaved={replace}
+          onAdded={(asset) => library.setItems((items) => [asset, ...items.filter((a) => a.id !== asset.id)])}
+        />
       ) : null}
     </>
   );
@@ -69,6 +76,7 @@ function AssetDialog(props: {
   canEdit: boolean;
   onClose: () => void;
   onSaved: (asset: Asset) => void;
+  onAdded: (asset: Asset) => void;
 }) {
   const { asset } = props;
   const [name, setName] = useState(asset.name);
@@ -87,6 +95,26 @@ function AssetDialog(props: {
       setError(errorText(caught));
     }
   };
+  const [fitting, setFitting] = useState<string | null>(null);
+  const [fitted, setFitted] = useState('');
+  const fit = async (ratio: 'square' | 'portrait' | 'landscape' | 'story') => {
+    setFitting(ratio);
+    setError('');
+    try {
+      const made = await unwrap<Asset>(
+        api.POST('/v1/ad-accounts/{accountId}/assets/{id}/fit', {
+          params: { path: { accountId: props.accountId, id: asset.id } },
+          body: { ratio },
+        }),
+      );
+      setFitted(made.name);
+      props.onAdded(made);
+    } catch (caught) {
+      setError(errorText(caught));
+    } finally {
+      setFitting(null);
+    }
+  };
   return (
     <Modal
       title={asset.name}
@@ -101,6 +129,29 @@ function AssetDialog(props: {
     >
       {error ? <Banner tone="danger">{error}</Banner> : null}
       <CropEditor key={asset.updatedAt} accountId={props.accountId} asset={asset} onSaved={props.onSaved} readOnly={!props.canEdit} />
+      {props.canEdit ? (
+        <div className="mt-4 rounded-md border border-line px-3 py-2.5">
+          <p className="text-[13px] font-semibold">Fit without cutting</p>
+          <p className="text-[12px] text-mute">
+            Makes a new image with the whole picture inside the shape, on a soft blurred background. Good for products that a crop would cut off.
+          </p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {(
+              [
+                ['square', '1:1'],
+                ['portrait', '4:5'],
+                ['landscape', '1.91:1'],
+                ['story', '9:16'],
+              ] as const
+            ).map(([ratio, label]) => (
+              <Button key={ratio} size="sm" disabled={fitting !== null} onClick={() => void fit(ratio)}>
+                {fitting === ratio ? 'Making…' : `Fit ${label}`}
+              </Button>
+            ))}
+          </div>
+          {fitted ? <p className="mt-2 text-[12px] text-ok">Added to your media library: {fitted}</p> : null}
+        </div>
+      ) : null}
       <div className="mt-6 grid gap-6 sm:grid-cols-2">
         <div>
           <Field label="Name" htmlFor="asset-name">

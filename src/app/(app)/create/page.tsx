@@ -54,8 +54,10 @@ interface Ids {
 interface AdSetForm {
   name: string;
   networks: string[];
-  /** Each network's share of the budget in percent; null splits it evenly. */
+  /** Each network's share of the budget in percent; null is the automatic split. */
   split: Record<string, number> | null;
+  /** The automatic split's current shares, as last set by Oyklane (read only). */
+  autoSplit?: Record<string, number> | null;
   budgetType: AdSet['budgetType'];
   budget: string;
   startsAt: string;
@@ -179,7 +181,7 @@ function CreateFlow() {
       if (adSetId) {
         const loaded = await unwrap<AdSet>(api.GET('/v1/ad-accounts/{accountId}/ad-sets/{id}', byId(adSetId)));
         campaignId = loaded.campaignId;
-        if (!cancelled) setAdSet(adSetForm(loaded));
+        if (!cancelled) setAdSet({ ...adSetForm(loaded), autoSplit: loaded.autoSplit ?? null });
       } else if (!cancelled) {
         setAdSet((form) => ({ ...form, networks: usable.map((n) => n.key) }));
       }
@@ -435,6 +437,7 @@ function CreateFlow() {
                   <BudgetSplit
                     networks={catalog.filter((n) => adSet.networks.includes(n.key))}
                     split={adSet.split}
+                    autoSplit={adSet.autoSplit ?? null}
                     onChange={(split) => editing({ split })}
                   />
                 ) : null}
@@ -843,7 +846,12 @@ function Readiness(props: {
 }
 
 /** How the ad set budget is shared between networks. */
-function BudgetSplit(props: { networks: Network[]; split: Record<string, number> | null; onChange: (split: Record<string, number> | null) => void }) {
+function BudgetSplit(props: {
+  networks: Network[];
+  split: Record<string, number> | null;
+  autoSplit: Record<string, number> | null;
+  onChange: (split: Record<string, number> | null) => void;
+}) {
   const even = Math.floor(100 / props.networks.length);
   const custom = props.split !== null;
   const total = props.networks.reduce((t, n) => t + (props.split?.[n.key] ?? 0), 0);
@@ -853,9 +861,25 @@ function BudgetSplit(props: { networks: Network[]; split: Record<string, number>
     <div className="mt-3 rounded-md border border-line p-3">
       <div className="mb-2 text-[13px] font-semibold">Budget between networks</div>
       <div className="space-y-1">
-        <RadioOption name="split" value="even" title="Split evenly" hint="Each network gets the same share." checked={!custom} onChange={() => props.onChange(null)} />
+        <RadioOption
+          name="split"
+          value="even"
+          title="Automatic"
+          hint="Starts even. Once a day Oyklane moves up to 20% of the budget to the network where a result costs less; every network keeps at least 10%."
+          checked={!custom}
+          onChange={() => props.onChange(null)}
+        />
         <RadioOption name="split" value="custom" title="Set a share per network" hint="The shares must add up to 100%." checked={custom} onChange={startCustom} />
       </div>
+      {!custom && props.autoSplit ? (
+        <p className="mt-2 text-[12px] text-mute">
+          Now:{' '}
+          {props.networks
+            .map((n) => `${n.name.split(' (')[0]} ${props.autoSplit?.[n.key] ?? Math.floor(100 / props.networks.length)}%`)
+            .join(', ')}
+          .
+        </p>
+      ) : null}
       {custom ? (
         <div className="mt-2 grid gap-2 sm:grid-cols-2">
           {props.networks.map((n) => (
