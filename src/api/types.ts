@@ -232,6 +232,8 @@ export interface Insights {
 export interface BusinessProfile {
   businessName: string | null;
   logoAssetId: string | null;
+  /** What the business sells; stores may choose not to show a category. */
+  category?: string | null;
 }
 
 /** A Google Ads account the seller's Google sign-in can advertise with. */

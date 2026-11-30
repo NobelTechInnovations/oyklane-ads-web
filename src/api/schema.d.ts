@@ -1484,6 +1484,7 @@ export interface paths {
                     "application/json": {
                         businessName: string | null;
                         logoAssetId: string | null;
+                        category?: ("fashion" | "beauty" | "jewellery" | "electronics" | "home" | "food" | "health" | "baby_kids" | "sports" | "books_media" | "travel" | "finance" | "education" | "automotive" | "services" | "other") | null;
                     };
                 };
             };
@@ -1534,6 +1535,48 @@ export interface paths {
                         /** @default [] */
                         keywords?: string[];
                         visitorId: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/network/orders/refunds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Refunded or cancelled orders: they stop counting as purchases */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        orders: {
+                            id: string;
+                        }[];
                     };
                 };
             };
@@ -1608,6 +1651,71 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/network/publishers/{storeId}/blocks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What this store does not show: advertiser websites and categories */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    storeId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        /** Replace what this store does not show */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    storeId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @default [] */
+                        domains?: string[];
+                        /** @default [] */
+                        categories?: ("fashion" | "beauty" | "jewellery" | "electronics" | "home" | "food" | "health" | "baby_kids" | "sports" | "books_media" | "travel" | "finance" | "education" | "automotive" | "services" | "other")[];
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;

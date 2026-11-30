@@ -9,7 +9,7 @@ import { money, shortDate } from '@/api/format';
 import { errorText, unwrap } from '@/api/request';
 import type { Asset, BusinessProfile, Connection, SignInChoice } from '@/api/types';
 import { MediaPicker } from '@/components/media-picker';
-import { Banner, Button, Field, PageHeader, RadioOption, Section, Status, TextInput, Toggle } from '@/ui';
+import { Banner, Button, Field, PageHeader, RadioOption, Section, Select, Status, TextInput, Toggle } from '@/ui';
 
 function Row(props: { label: string; children: React.ReactNode }) {
   return (
@@ -327,9 +327,29 @@ function NetworkBilling() {
 }
 
 /** The business name and logo Google shows in every ad. */
+const CATEGORIES: Record<string, string> = {
+  fashion: 'Clothing and fashion',
+  beauty: 'Beauty and personal care',
+  jewellery: 'Jewellery and accessories',
+  electronics: 'Electronics',
+  home: 'Home and furniture',
+  food: 'Food and drink',
+  health: 'Health and wellness',
+  baby_kids: 'Baby and kids',
+  sports: 'Sports and outdoors',
+  books_media: 'Books, music and media',
+  travel: 'Travel',
+  finance: 'Finance and insurance',
+  education: 'Education',
+  automotive: 'Cars and vehicles',
+  services: 'Services',
+  other: 'Something else',
+};
+
 function BusinessDetails() {
   const { accountId, canEdit } = useAccount();
   const [name, setName] = useState('');
+  const [category, setCategory] = useState('');
   const [logo, setLogo] = useState<Asset[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -340,6 +360,7 @@ function BusinessDetails() {
     unwrap<BusinessProfile>(api.GET('/v1/ad-accounts/{accountId}/profile', { params: { path: { accountId } } }))
       .then(async (profile) => {
         setName(profile.businessName ?? '');
+        setCategory(profile.category ?? '');
         if (profile.logoAssetId) {
           const asset = await unwrap<Asset>(
             api.GET('/v1/ad-accounts/{accountId}/assets/{id}', { params: { path: { accountId, id: profile.logoAssetId } } }),
@@ -359,7 +380,11 @@ function BusinessDetails() {
       await unwrap(
         api.PUT('/v1/ad-accounts/{accountId}/profile', {
           params: { path: { accountId } },
-          body: { businessName: name.trim() || null, logoAssetId: logo[0]?.id ?? null },
+          body: {
+            businessName: name.trim() || null,
+            logoAssetId: logo[0]?.id ?? null,
+            category: (category || null) as never,
+          },
         }),
       );
       setSaved(true);
@@ -378,6 +403,16 @@ function BusinessDetails() {
       </Field>
       <Field label="Logo">
         <MediaPicker accountId={accountId} selected={logo} max={1} onChange={setLogo} />
+      </Field>
+      <Field label="What you sell" htmlFor="business-category" hint="Stores that carry ads can choose not to show some kinds of business.">
+        <Select id="business-category" className="max-w-80" value={category} disabled={!canEdit} onChange={(e) => setCategory(e.target.value)}>
+          <option value="">Choose…</option>
+          {Object.entries(CATEGORIES).map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </Select>
       </Field>
       {error ? <Banner tone="danger">{error}</Banner> : null}
       {saved ? <Banner tone="ok">Saved.</Banner> : null}
