@@ -107,12 +107,20 @@ function Overview({ site, days, currency }: { site: TrackedSite; days: string; c
   const adName = (id: string) => ads.find((a) => a.id === id)?.name ?? `Ad ${id.slice(-6)}`;
   return (
     <>
-      <div className="mb-3 grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Stat label="Visitors" value={count(totals.visitors)} />
-        <Stat label="Purchases" value={count(totals.purchases)} />
-        <Stat label="Sales value" value={money(totals.value.toString(), currency)} />
-        <Stat label="Leads" value={count(totals.leads)} />
-      </div>
+      {site.oyklaneStoreId ? (
+        <div className="mb-3 grid grid-cols-2 gap-3 md:grid-cols-3">
+          <Stat label="Paid orders" value={count(summary.confirmed.purchases)} note="Sent by your store" />
+          <Stat label="Sales value" value={money(summary.confirmed.value, currency)} />
+          <Stat label="Buyers" value={count(totals.visitors)} />
+        </div>
+      ) : (
+        <div className="mb-3 grid grid-cols-2 gap-3 md:grid-cols-4">
+          <Stat label="Visitors" value={count(totals.visitors)} />
+          <Stat label="Purchases" value={count(totals.purchases)} />
+          <Stat label="Sales value" value={money(totals.value.toString(), currency)} />
+          <Stat label="Leads" value={count(totals.leads)} />
+        </div>
+      )}
       <Section title="Where sales come from" hint="Each visit is credited to the last ad clicked in the 90 days before, or else to where the visitor came from.">
         <DataTable
           columns={['Channel', 'Visitors', 'Purchases', 'Sales value', 'Leads', 'Conversion rate']}
@@ -142,7 +150,9 @@ function Overview({ site, days, currency }: { site: TrackedSite; days: string; c
         {summary.events.length ? (
           <DataTable columns={['Event', 'Times', 'People']} leftColumns={1} minWidth={360} rows={summary.events.map((e) => [e.name, count(e.count), count(e.visitors)])} />
         ) : (
-          <p className="text-[13px] text-mute">No events yet. Install the tag, then open your website.</p>
+          <p className="text-[13px] text-mute">
+            {site.oyklaneStoreId ? 'No paid orders in this period.' : 'No events yet. Install the tag, then open your website.'}
+          </p>
         )}
       </Section>
     </>
@@ -178,6 +188,49 @@ function Install({ site }: { site: TrackedSite }) {
     email: 'buyer@example.com' // optional; hashed in the browser
   });
 </script>`;
+  const received = (
+    <Section
+      title={site.oyklaneStoreId ? 'Latest orders' : '3. Check it works'}
+      hint={site.oyklaneStoreId ? 'Each paid order shows here a few seconds after it is paid.' : 'Open your website in another tab. Events show here within a few seconds.'}
+      actions={
+        <Status tone={site.lastEventAt ? 'ok' : 'idle'}>
+          {site.lastEventAt ? `Last ${site.oyklaneStoreId ? 'order' : 'event'} ${shortDate(site.lastEventAt)}` : site.oyklaneStoreId ? 'No orders yet' : 'Waiting for the first event'}
+        </Status>
+      }
+    >
+      {recent && recent.length ? (
+        <DataTable
+          columns={[site.oyklaneStoreId ? 'Order' : 'Event', 'Page', 'Source', 'Value', 'Received']}
+          leftColumns={2}
+          minWidth={620}
+          rows={recent.map((e) => [
+            site.oyklaneStoreId ? (e.orderId ?? e.name) : e.name,
+            <span key="u" className="block max-w-80 truncate">
+              {e.url || '—'}
+            </span>,
+            CHANNELS[e.channel] ?? e.channel,
+            e.value ? money(e.value, e.currency) : '—',
+            shortDate(e.receivedAt),
+          ])}
+        />
+      ) : (
+        <p className="text-[13px] text-mute">Nothing received yet.</p>
+      )}
+    </Section>
+  );
+  if (site.oyklaneStoreId) {
+    return (
+      <>
+        <Section title="Nothing to install" hint="Your Oyklane store sends each paid order here by itself, with the ad that brought the buyer.">
+          <p className="text-[13px]">
+            Orders are counted as confirmed purchases and credited to the last Meta, Google or Oyklane ad clicked in the 90 days before.
+            Turn on Send to networks to pass them to Meta and Google as well.
+          </p>
+        </Section>
+        {received}
+      </>
+    );
+  }
   return (
     <>
       <Section title="1. Add the tag to every page" hint={`Paste it inside <head> on ${site.domains.join(', ')}. It records page views by itself.`}>
@@ -189,30 +242,7 @@ function Install({ site }: { site: TrackedSite }) {
       <Section title="2. Track sales and leads" hint="Add one line where they happen. Use: ViewContent, AddToCart, InitiateCheckout, Purchase, Lead, CompleteRegistration, or your own name.">
         <pre className="overflow-x-auto rounded-md border border-line bg-soft p-3 text-[12px] leading-relaxed">{example}</pre>
       </Section>
-      <Section
-        title="3. Check it works"
-        hint="Open your website in another tab. Events show here within a few seconds."
-        actions={<Status tone={site.lastEventAt ? 'ok' : 'idle'}>{site.lastEventAt ? `Last event ${shortDate(site.lastEventAt)}` : 'Waiting for the first event'}</Status>}
-      >
-        {recent && recent.length ? (
-          <DataTable
-            columns={['Event', 'Page', 'Source', 'Value', 'Received']}
-            leftColumns={2}
-            minWidth={620}
-            rows={recent.map((e) => [
-              e.name,
-              <span key="u" className="block max-w-80 truncate">
-                {e.url}
-              </span>,
-              CHANNELS[e.channel] ?? e.channel,
-              e.value ? money(e.value, e.currency) : '—',
-              shortDate(e.receivedAt),
-            ])}
-          />
-        ) : (
-          <p className="text-[13px] text-mute">Nothing received yet.</p>
-        )}
-      </Section>
+      {received}
     </>
   );
 }
@@ -388,13 +418,18 @@ export default function TrackingPage() {
               <b className="text-[14px]">{site.name}</b>
             )}
             <span className="text-[12px] text-mute">
-              {site.domains.join(', ')} · Tag {site.tagId}
+              {site.oyklaneStoreId ? 'Oyklane store · paid orders sent by the store' : `${site.domains.join(', ')} · Tag ${site.tagId}`}
             </span>
             <span className="flex-1" />
             {!adding ? <Button onClick={() => setAdding(true)}>+ Add website</Button> : null}
           </div>
           <div className="mb-3">
-            <Tabs items={[...TABS]} active={tab} onChange={(t) => setTab(t as Tab)} />
+            {/* A store sends its orders itself: its "Install" tab lists them instead. */}
+            <Tabs
+              items={TABS.map((t) => (site.oyklaneStoreId && t === 'Install' ? 'Orders' : t))}
+              active={site.oyklaneStoreId && tab === 'Install' ? 'Orders' : tab}
+              onChange={(t) => setTab((t === 'Orders' ? 'Install' : t) as Tab)}
+            />
           </div>
           {tab === 'Overview' ? <Overview site={site} days={days} currency={currency} /> : null}
           {tab === 'Install' ? <Install site={site} /> : null}

@@ -16,6 +16,7 @@ import { Delivery } from '@/components/delivery';
 import { LocationPicker } from '@/components/location-picker';
 import { MediaPicker } from '@/components/media-picker';
 import { PolicyCheck } from '@/components/policy-check';
+import { StoreProductPicker } from '@/components/store-products';
 import { Banner, Button, Field, Modal, RadioOption, Section, Select, Status, TextArea, TextInput, Toggle } from '@/ui';
 
 const STEPS = ['Campaign', 'Ad set', 'Ad'] as const;
@@ -437,7 +438,7 @@ function CreateFlow() {
                     onChange={(split) => editing({ split })}
                   />
                 ) : null}
-                <p className="mt-1 text-[12px] text-mute">Oyklane stores show your ad as sponsored products, in search and on banners, on stores that allow ads.</p>
+                <p className="mt-1 text-[12px] text-mute">Your ad shows on Oyklane stores that carry ads: as sponsored products, in search and on banners.</p>
               </Section>
 
               <Section title="Audience" hint="Who should see this ad.">
@@ -545,6 +546,23 @@ function CreateFlow() {
                   This ad is published. Saving changes makes a new version; the published one keeps running until you publish again.
                 </Banner>
               ) : null}
+              <StoreProductPicker
+                onUse={(product, added, skipped) => {
+                  const text = product.description || product.title;
+                  setAd({
+                    ...ad,
+                    name: ad.name === NEW_AD.name ? product.title.slice(0, 150) : ad.name,
+                    headlines: [product.title.slice(0, limits.headline)],
+                    primaryText: text.slice(0, limits.text),
+                    destinationUrl: product.url,
+                  });
+                  const ids = new Set(media.map((a) => a.id));
+                  setMedia([...media, ...added.filter((a) => !ids.has(a.id))].slice(0, limits.media));
+                  setNotice(
+                    `Filled from “${product.title}”.${skipped ? ` ${skipped} photo${skipped === 1 ? '' : 's'} could not be added.` : ''}`,
+                  );
+                }}
+              />
               <Section title="Ad name">
                 <TextInput id="ad-name" aria-label="Ad name" value={ad.name} maxLength={150} onChange={(e) => setAd({ ...ad, name: e.target.value })} />
               </Section>

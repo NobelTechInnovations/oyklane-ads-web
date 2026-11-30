@@ -411,7 +411,7 @@ export default function SettingsPage() {
         {(items ?? []).map((connection) => (
           <ConnectionCard key={connection.networkKey} connection={connection} checking={checking} onCheck={() => void check()} onDone={replace} />
         ))}
-        <p className="mt-2 text-[12px] text-mute">Oyklane stores need no connection: Oyklane checks each ad (usually within a working day), then it shows on stores that allow ads. Invoiced monthly.</p>
+        <p className="mt-2 text-[12px] text-mute">Oyklane stores need no connection: Oyklane checks each ad (usually within a working day), then it shows on Oyklane stores that carry ads. Invoiced monthly.</p>
       </Section>
       <BusinessDetails />
       <NetworkBilling />

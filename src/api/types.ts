@@ -251,6 +251,8 @@ export interface TrackedSite {
   metaPixelId: string | null;
   forwardMeta: boolean;
   forwardGoogle: boolean;
+  /** Set for the linked Oyklane store's orders, which the store sends itself (no tag). */
+  oyklaneStoreId: string | null;
   lastEventAt: string | null;
   createdAt: string;
   /** What to paste into the website's <head>. */
@@ -264,6 +266,8 @@ export interface TrackingSummary {
   conversions: { channel: Channel; purchases: number; value: string; leads: number; visitors: number }[];
   byAd: { adId: string; purchases: number; value: string; leads: number }[];
   daily: { date: string; visitors: number; purchases: number; value: string }[];
+  /** Paid orders sent by a linked Oyklane store. */
+  confirmed: { purchases: number; value: string };
 }
 
 export interface TrackedEventRow {

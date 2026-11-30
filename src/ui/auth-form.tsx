@@ -39,6 +39,7 @@ export function AuthForm(props: {
   const [values, setValues] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [shown, setShown] = useState<Record<string, boolean>>({});
   const valueOf = (name: string) => values[name] ?? props.initial?.[name] ?? '';
 
   async function submit(event: FormEvent) {
@@ -64,18 +65,31 @@ export function AuthForm(props: {
         {props.fields.map((field) => (
           <label key={field.name} className="block">
             <span className="mb-1 block text-[12px] font-semibold">{field.label}</span>
-            <input
-              name={field.name}
-              type={field.type ?? 'text'}
-              required
-              autoComplete={field.autoComplete}
-              inputMode={field.code ? 'numeric' : undefined}
-              pattern={field.code ? '[0-9]{6}' : undefined}
-              maxLength={field.code ? 6 : 200}
-              value={valueOf(field.name)}
-              onChange={(event) => setValues({ ...values, [field.name]: event.target.value })}
-              className="w-full rounded-md border border-line px-3 py-2 text-[14px] outline-none focus:border-brand focus:ring-2 focus:ring-brand/15"
-            />
+            <span className="relative block">
+              <input
+                name={field.name}
+                type={field.type === 'password' && shown[field.name] ? 'text' : (field.type ?? 'text')}
+                required
+                autoComplete={field.autoComplete}
+                inputMode={field.code ? 'numeric' : undefined}
+                pattern={field.code ? '[0-9]{6}' : undefined}
+                maxLength={field.code ? 6 : 200}
+                value={valueOf(field.name)}
+                onChange={(event) => setValues({ ...values, [field.name]: event.target.value })}
+                className={`w-full rounded-md border border-line px-3 py-2 text-[14px] outline-none focus:border-brand focus:ring-2 focus:ring-brand/15 ${field.type === 'password' ? 'pr-16' : ''}`}
+              />
+              {field.type === 'password' ? (
+                <button
+                  type="button"
+                  aria-label={shown[field.name] ? 'Hide password' : 'Show password'}
+                  aria-pressed={Boolean(shown[field.name])}
+                  onClick={() => setShown({ ...shown, [field.name]: !shown[field.name] })}
+                  className="absolute inset-y-0 right-0 px-3 text-[12px] font-semibold text-brand"
+                >
+                  {shown[field.name] ? 'Hide' : 'Show'}
+                </button>
+              ) : null}
+            </span>
             {field.hint ? <span className="mt-1 block text-sm text-mute">{field.hint}</span> : null}
           </label>
         ))}
