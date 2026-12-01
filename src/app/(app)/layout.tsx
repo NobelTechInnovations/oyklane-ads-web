@@ -16,6 +16,7 @@ const NAV: NavItem[] = [
   { href: '/tracking', label: 'Tracking', icon: 'events' },
   { href: '/conversions', label: 'Conversions', icon: 'conversions' },
   { href: '/media', label: 'Media library', icon: 'media' },
+  { href: '/earn', label: 'Earn', icon: 'payouts' },
   { href: '/settings', label: 'Settings', icon: 'settings' },
 ];
 
