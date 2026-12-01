@@ -77,6 +77,8 @@ interface AdSetForm {
   languages: string[];
   /** Amazon search keywords, one per line. */
   keywords: string;
+  /** Saved Meta audiences (customer lists, lookalikes) to reach. */
+  customAudiences: { networkKey: string; id: string; name: string }[];
   bidStrategy: AdSet['bidStrategy'];
   bidAmount: string;
 }
@@ -115,6 +117,7 @@ const NEW_AD_SET: AdSetForm = {
   gender: 'all',
   languages: [],
   keywords: '',
+  customAudiences: [],
   bidStrategy: 'auto',
   bidAmount: '',
 };
@@ -137,6 +140,7 @@ const adSetForm = (s: AdSet): AdSetForm => ({
   gender: s.audience.gender,
   languages: s.audience.languages,
   keywords: toLines(s.audience.keywords),
+  customAudiences: s.audience.customAudiences ?? [],
   bidStrategy: s.bidStrategy,
   bidAmount: s.bidStrategy === 'target_roas' ? microsToRoas(s.bidAmount) : microsToInput(s.bidAmount),
 });
@@ -313,6 +317,7 @@ function CreateFlow() {
                 .filter(Boolean)
                 .slice(0, 1000)
             : [],
+          customAudiences: adSet.networks.includes('meta') ? adSet.customAudiences : [],
         },
         bidStrategy: adSet.bidStrategy,
         bidAmount,
@@ -493,6 +498,9 @@ function CreateFlow() {
                     onChange={(e) => editing({ keywords: e.target.value })}
                   />
                 </Section>
+              ) : null}
+              {adSet.networks.includes('meta') ? (
+                <MetaAudiences selected={adSet.customAudiences} onChange={(customAudiences) => editing({ customAudiences })} />
               ) : null}
               <Section title="Audience" hint="Who should see this ad.">
                 <Field label="Locations">
@@ -989,5 +997,46 @@ function BudgetSplit(props: {
         </div>
       ) : null}
     </div>
+  );
+}
+
+/** Saved Meta audiences (customer lists, lookalikes) the ad set can reach on Meta. */
+function MetaAudiences(props: {
+  selected: { networkKey: string; id: string; name: string }[];
+  onChange: (list: { networkKey: string; id: string; name: string }[]) => void;
+}) {
+  const { accountId } = useAccount();
+  const [rows, setRows] = useState<{ id: string; name: string; type: string }[] | null>(null);
+  useEffect(() => {
+    unwrap<{ items: { id: string; name: string; type: string }[] }>(
+      api.GET('/v1/ad-accounts/{accountId}/audiences', { params: { path: { accountId }, query: { networkKey: 'meta', refresh: 'false' } } }),
+    )
+      .then((r) => setRows(r.items))
+      .catch(() => setRows([]));
+  }, [accountId]);
+  if (!rows || rows.length === 0) return null;
+  const has = (id: string) => props.selected.some((a) => a.networkKey === 'meta' && a.id === id);
+  return (
+    <Section title="Meta audiences" hint="Reach a saved audience on Meta, such as a lookalike of your buyers. Leave all off to reach everyone in the places and ages below.">
+      <div className="max-h-48 space-y-1 overflow-y-auto">
+        {rows.map((a) => (
+          <label key={a.id} className="flex items-center gap-2 text-[13px]">
+            <input
+              type="checkbox"
+              checked={has(a.id)}
+              onChange={(e) =>
+                props.onChange(
+                  e.target.checked
+                    ? [...props.selected, { networkKey: 'meta', id: a.id, name: a.name }]
+                    : props.selected.filter((x) => !(x.networkKey === 'meta' && x.id === a.id)),
+                )
+              }
+            />
+            <span>{a.name}</span>
+            <span className="text-mute">· {a.type}</span>
+          </label>
+        ))}
+      </div>
+    </Section>
   );
 }

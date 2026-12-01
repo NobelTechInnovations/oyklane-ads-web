@@ -45,6 +45,8 @@ export interface Audience {
   interests: string[];
   /** Search words to target (Amazon manual targeting). Empty: automatic. */
   keywords?: string[];
+  /** Saved network audiences (customer lists, lookalikes) the ad set reaches there. */
+  customAudiences?: { networkKey: string; id: string; name: string }[];
 }
 
 export interface AdSet {

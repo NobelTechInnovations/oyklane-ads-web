@@ -656,6 +656,11 @@ export interface paths {
                             languages: string[];
                             interests: string[];
                             keywords?: string[];
+                            customAudiences?: {
+                                networkKey: string;
+                                id: string;
+                                name: string;
+                            }[];
                         };
                         /**
                          * @default auto
@@ -761,6 +766,11 @@ export interface paths {
                             languages: string[];
                             interests: string[];
                             keywords?: string[];
+                            customAudiences?: {
+                                networkKey: string;
+                                id: string;
+                                name: string;
+                            }[];
                         };
                         /** @enum {string} */
                         bidStrategy?: "auto" | "cpc_cap" | "cpm" | "target_cpa" | "target_roas";
@@ -2309,6 +2319,59 @@ export interface paths {
                 };
             };
         };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ad-accounts/{accountId}/audiences/lookalikes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Make a lookalike audience on Meta from a website segment */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    accountId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /**
+                         * @default meta
+                         * @enum {string}
+                         */
+                        networkKey?: "meta";
+                        /** Format: uuid */
+                        siteId: string;
+                        /** @enum {string} */
+                        segment: "visitors_30d" | "viewers_30d" | "cart_abandoners_14d" | "purchasers_180d";
+                        country: string;
+                        /** @default 1 */
+                        percent?: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
