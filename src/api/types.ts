@@ -153,7 +153,7 @@ export interface Connection {
   networkKey: string;
   name: string;
   /** built_in: nothing to connect. oyklane: set up from the Oyklane store admin. direct: ids entered here. */
-  via: 'built_in' | 'oyklane' | 'direct';
+  via: 'built_in' | 'oyklane' | 'direct' | 'managed';
   ready: boolean;
   summary: string;
   action: string | null;

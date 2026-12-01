@@ -240,6 +240,104 @@ function DirectForm(props: { connection: Connection; onDone: (c: Connection) => 
   );
 }
 
+/** "Let Oyklane run it": the network in an Oyklane-owned account, paid from the wallet. */
+function Managed(props: { connection: Connection; onChanged: () => void }) {
+  const { accountId, canEdit } = useAccount();
+  const c = props.connection;
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const path = { params: { path: { accountId, networkKey: c.networkKey as 'google' | 'meta' } } };
+  const change = async (on: boolean) => {
+    setBusy(true);
+    setError('');
+    try {
+      if (on) await unwrap(api.POST('/v1/ad-accounts/{accountId}/connections/{networkKey}/managed', path));
+      else await unwrap(api.DELETE('/v1/ad-accounts/{accountId}/connections/{networkKey}/managed', path));
+      props.onChanged();
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  if (!canEdit) return null;
+  return (
+    <div className="mt-3 rounded-md border border-dashed border-line px-3 py-2.5">
+      {error ? <Banner tone="danger">{error}</Banner> : null}
+      {c.via === 'managed' ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[13px]">
+          <span>Oyklane runs your {c.name.split(' (')[0]} ads in its own account. Spend and a service fee come out of your wallet.</span>
+          <Button size="sm" disabled={busy} onClick={() => void change(false)}>
+            Stop
+          </Button>
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[13px]">
+          <span>No account of your own? Oyklane can run it for you in its own account, paid from your wallet.</span>
+          <Button size="sm" disabled={busy} onClick={() => void change(true)}>
+            {busy ? 'Setting up…' : 'Let Oyklane run it'}
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Settings ▸ Wallet: prepaid money for managed advertising. */
+function WalletSection() {
+  const { accountId } = useAccount();
+  const [wallet, setWallet] = useState<{
+    balance: string;
+    currency: string;
+    feePercent: number;
+    managed: string[];
+    paused: boolean;
+    entries: { id: string; kind: string; amount: string; currency: string; networkKey: string | null; day: string | null; reference: string | null; createdAt: string }[];
+  } | null>(null);
+  useEffect(() => {
+    unwrap<NonNullable<typeof wallet>>(api.GET('/v1/ad-accounts/{accountId}/wallet', { params: { path: { accountId } } }))
+      .then(setWallet)
+      .catch(() => setWallet(null));
+  }, [accountId]);
+  if (!wallet || (wallet.managed.length === 0 && wallet.entries.length === 0)) return null;
+  const WORDS: Record<string, string> = { top_up: 'Money added', spend: 'Ad spend', fee: 'Service fee', adjustment: 'Correction' };
+  return (
+    <Section id="wallet" title="Wallet" hint={`Managed advertising is paid from here: each day's spend plus a ${wallet.feePercent}% service fee.`}>
+      {wallet.paused ? <Banner tone="danger">Your wallet is empty, so managed ads are paused. They start again as soon as money is added.</Banner> : null}
+      <p className="text-[22px] font-semibold tabular-nums">{money(wallet.balance, wallet.currency)}</p>
+      <p className="mb-3 text-[12px] text-mute">
+        To add money, send a bank transfer to Oyklane with your account name as the reference and email us the transfer details. It shows here once received,
+        usually within a working day.
+      </p>
+      {wallet.entries.length ? (
+        <DataTableLite
+          rows={wallet.entries.slice(0, 30).map((e) => [
+            shortDate(e.createdAt),
+            `${WORDS[e.kind] ?? e.kind}${e.networkKey ? ` · ${e.networkKey}` : ''}${e.day ? ` · ${e.day}` : ''}${e.reference ? ` · ${e.reference}` : ''}`,
+            money(e.amount, e.currency),
+          ])}
+        />
+      ) : null}
+    </Section>
+  );
+}
+
+function DataTableLite(props: { rows: string[][] }) {
+  return (
+    <table className="w-full max-w-2xl text-[13px]">
+      <tbody>
+        {props.rows.map((r, i) => (
+          <tr key={i} className="border-t border-line">
+            <td className="py-1.5 pr-3 text-mute">{r[0]}</td>
+            <td className="py-1.5 pr-3">{r[1]}</td>
+            <td className="py-1.5 text-right tabular-nums">{r[2]}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
 function ConnectionCard(props: { connection: Connection; checking: boolean; onCheck: () => void; onDone: (c: Connection) => void }) {
   const c = props.connection;
   const tone = c.ready ? 'ok' : c.summary === 'Action needed' ? 'warn' : 'idle';
@@ -287,6 +385,9 @@ function ConnectionCard(props: { connection: Connection; checking: boolean; onCh
       ) : null}
       {c.via === 'direct' && c.signIn ? <SignInConnect connection={c} onDone={props.onDone} /> : null}
       {c.via === 'direct' && !c.signIn ? <DirectForm connection={c} onDone={props.onDone} /> : null}
+      {(c.networkKey === 'google' || c.networkKey === 'meta') && (c.via === 'managed' || !c.ready) ? (
+        <Managed connection={c} onChanged={props.onCheck} />
+      ) : null}
     </div>
   );
 }
@@ -479,6 +580,7 @@ export default function SettingsPage() {
         <p className="mt-2 text-[12px] text-mute">Oyklane stores need no connection: Oyklane checks each ad (usually within a working day), then it shows on Oyklane stores that carry ads. Invoiced monthly.</p>
       </Section>
       <BusinessDetails />
+      <WalletSection />
       <NetworkBilling />
       <Notifications />
     </>
