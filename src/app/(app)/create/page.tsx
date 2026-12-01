@@ -67,6 +67,8 @@ interface AdSetForm {
   ageMax: number;
   gender: AdSet['audience']['gender'];
   languages: string[];
+  /** Amazon search keywords, one per line. */
+  keywords: string;
   bidStrategy: AdSet['bidStrategy'];
   bidAmount: string;
 }
@@ -77,7 +79,19 @@ interface AdForm {
   description: string;
   cta: CallToAction;
   destinationUrl: string;
+  /** Amazon products, one SKU or ASIN per line. */
+  products: string;
 }
+
+/** "B0…" 10-character codes are ASINs; anything else is the seller's SKU. */
+const toProducts = (text: string) =>
+  text
+    .split(/[\n,]+/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .slice(0, 50)
+    .map((code) => (/^B0[A-Z0-9]{8}$/i.test(code) ? { asin: code.toUpperCase() } : { sku: code.slice(0, 40) }));
+const toLines = (list: string[] | undefined) => (list ?? []).join('\n');
 
 const NEW_AD_SET: AdSetForm = {
   name: 'Ad set 1',
@@ -92,10 +106,11 @@ const NEW_AD_SET: AdSetForm = {
   ageMax: 65,
   gender: 'all',
   languages: [],
+  keywords: '',
   bidStrategy: 'auto',
   bidAmount: '',
 };
-const NEW_AD: AdForm = { name: 'Ad 1', primaryText: '', headlines: [''], description: '', cta: 'shop_now', destinationUrl: '' };
+const NEW_AD: AdForm = { name: 'Ad 1', primaryText: '', headlines: [''], description: '', cta: 'shop_now', destinationUrl: '', products: '' };
 const goalName = (objective: Objective) => GOALS.find((g) => g.value === objective)!.title + ' campaign';
 
 const adSetForm = (s: AdSet): AdSetForm => ({
@@ -113,6 +128,7 @@ const adSetForm = (s: AdSet): AdSetForm => ({
   ageMax: s.audience.ageMax,
   gender: s.audience.gender,
   languages: s.audience.languages,
+  keywords: toLines(s.audience.keywords),
   bidStrategy: s.bidStrategy,
   bidAmount: microsToInput(s.bidAmount),
 });
@@ -123,6 +139,7 @@ const adForm = (a: Ad): AdForm => ({
   description: a.current.description,
   cta: a.current.cta,
   destinationUrl: a.current.destinationUrl,
+  products: toLines((a.current.products ?? []).map((p) => p.asin ?? p.sku ?? '')),
 });
 
 function smallest(networks: Network[], key: 'maxMedia' | 'maxHeadlines' | 'headlineMaxLength' | 'primaryTextMaxLength' | 'descriptionMaxLength', fallback: number) {
@@ -258,9 +275,9 @@ function CreateFlow() {
   const saveAdSet = () =>
     run(async () => {
       const budget = toMicros(adSet.budget);
-      if (!budget) throw new ApiError('Enter the budget in rupees, for example 500.', 0);
+      if (!budget) throw new ApiError('Enter the budget as a number, for example 500.', 0);
       const bidAmount = adSet.bidStrategy === 'auto' ? null : toMicros(adSet.bidAmount);
-      if (adSet.bidStrategy !== 'auto' && !bidAmount) throw new ApiError('Enter the bid amount in rupees.', 0);
+      if (adSet.bidStrategy !== 'auto' && !bidAmount) throw new ApiError('Enter the bid amount as a number.', 0);
       const body = {
         name: adSet.name.trim(),
         budgetType: adSet.budgetType,
@@ -275,6 +292,13 @@ function CreateFlow() {
           gender: adSet.gender,
           languages: adSet.languages,
           interests: [],
+          keywords: adSet.networks.includes('amazon')
+            ? adSet.keywords
+                .split(/[\n,]+/)
+                .map((k) => k.trim())
+                .filter(Boolean)
+                .slice(0, 1000)
+            : [],
         },
         bidStrategy: adSet.bidStrategy,
         bidAmount,
@@ -303,6 +327,7 @@ function CreateFlow() {
           cta: ad.cta,
           destinationUrl: ad.destinationUrl.trim(),
           utm: {},
+          products: adSet.networks.includes('amazon') ? toProducts(ad.products) : [],
         },
       };
       const saved = ids.ad
@@ -444,6 +469,17 @@ function CreateFlow() {
                 <p className="mt-1 text-[12px] text-mute">Your ad shows on Oyklane stores that carry ads: as sponsored products, in search and on banners.</p>
               </Section>
 
+              {adSet.networks.includes('amazon') ? (
+                <Section title="Amazon search keywords" hint="One per line. People searching Amazon for these words see your products. Leave empty and Amazon picks searches automatically.">
+                  <TextArea
+                    aria-label="Amazon search keywords"
+                    rows={4}
+                    value={adSet.keywords}
+                    placeholder={'silver ring\nhandmade jewellery'}
+                    onChange={(e) => editing({ keywords: e.target.value })}
+                  />
+                </Section>
+              ) : null}
               <Section title="Audience" hint="Who should see this ad.">
                 <Field label="Locations">
                   <LocationPicker value={adSet.locations} onChange={(locations) => editing({ locations })} />
@@ -617,6 +653,17 @@ function CreateFlow() {
                   onUseDescription={(text) => setAd({ ...ad, description: text.slice(0, limits.description) })}
                 />
               </Section>
+              {adSet.networks.includes('amazon') ? (
+                <Section title="Products on Amazon" hint="One per line: your seller SKU, or the ASIN (starts with B0) if you are a vendor. Amazon builds the ad from each product's listing.">
+                  <TextArea
+                    aria-label="Products on Amazon"
+                    rows={3}
+                    value={ad.products}
+                    placeholder={'RING-SILVER-7\nB0ABCDEFGH'}
+                    onChange={(e) => setAd({ ...ad, products: e.target.value })}
+                  />
+                </Section>
+              ) : null}
               <Section title="Text and link">
               <Field label="Main text" htmlFor="primary" hint={`${ad.primaryText.length} / ${limits.text}`}>
                 <TextArea id="primary" value={ad.primaryText} maxLength={limits.text} placeholder="Tell people what you're offering" onChange={(e) => setAd({ ...ad, primaryText: e.target.value })} />
@@ -807,6 +854,25 @@ function Readiness(props: {
           error('Not connected yet. Connect it in Settings.');
         }
         if (network.objectives && !network.objectives.includes(props.objective)) error("Can't run this campaign goal yet.");
+        // Amazon builds the ad from each product's listing: it needs products, not images or text.
+        if (network.requiresProducts || network.usesCreative === false) {
+          if (network.requiresProducts && toProducts(ad.products).length === 0) error('Add at least one product (SKU or ASIN).');
+          const blocking = issues.some((i) => i.severity === 'error');
+          return (
+            <div key={network.key} className="mt-2">
+              <Status tone={blocking ? 'danger' : 'ok'}>
+                <b>{network.name}</b> · {blocking ? 'Not ready' : 'Ready'}
+              </Status>
+              <ul className="ml-4 mt-1 space-y-1 text-[13px]">
+                {issues.map((issue) => (
+                  <li key={issue.message} className="text-danger">
+                    {issue.message}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          );
+        }
         if (props.media.length === 0) error('Add at least one image.');
         for (const asset of props.media) {
           for (const issue of asset.issues.filter((i) => i.network === network.key)) {

@@ -655,6 +655,7 @@ export interface paths {
                             gender: "all" | "male" | "female";
                             languages: string[];
                             interests: string[];
+                            keywords?: string[];
                         };
                         /**
                          * @default auto
@@ -759,6 +760,7 @@ export interface paths {
                             gender: "all" | "male" | "female";
                             languages: string[];
                             interests: string[];
+                            keywords?: string[];
                         };
                         /** @enum {string} */
                         bidStrategy?: "auto" | "cpc_cap" | "cpm" | "target_cpa";
@@ -847,6 +849,10 @@ export interface paths {
                             utm: {
                                 [key: string]: string;
                             };
+                            products?: {
+                                sku?: string;
+                                asin?: string;
+                            }[];
                         };
                     };
                 };
@@ -927,6 +933,10 @@ export interface paths {
                             utm: {
                                 [key: string]: string;
                             };
+                            products?: {
+                                sku?: string;
+                                asin?: string;
+                            }[];
                         };
                     };
                 };
@@ -2857,7 +2867,7 @@ export interface paths {
                 header?: never;
                 path: {
                     accountId: string;
-                    networkKey: "meta" | "google";
+                    networkKey: "meta" | "google" | "amazon";
                 };
                 cookie?: never;
             };
@@ -2895,13 +2905,16 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** Where to send the seller to sign in (Amazon: in which region) */
         post: {
             parameters: {
-                query?: never;
+                query?: {
+                    region?: "NA" | "EU" | "FE";
+                };
                 header?: never;
                 path: {
                     accountId: string;
-                    networkKey: "google";
+                    networkKey: "google" | "amazon";
                 };
                 cookie?: never;
             };
@@ -2935,7 +2948,7 @@ export interface paths {
                 header?: never;
                 path: {
                     accountId: string;
-                    networkKey: "google";
+                    networkKey: "google" | "amazon";
                 };
                 cookie?: never;
             };
@@ -2973,7 +2986,7 @@ export interface paths {
                 header?: never;
                 path: {
                     accountId: string;
-                    networkKey: "google";
+                    networkKey: "google" | "amazon";
                 };
                 cookie?: never;
             };

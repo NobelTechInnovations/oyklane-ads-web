@@ -35,26 +35,41 @@ function MetaSteps({ partnerId }: { partnerId: string | null }) {
   );
 }
 
-/** What Google's return to Settings means, in words. */
-const RETURNS: Record<string, { tone: 'ok' | 'info' | 'danger'; text: string }> = {
-  connected: { tone: 'ok', text: 'Google is connected.' },
-  choose: { tone: 'info', text: 'Signed in with Google. Choose the Google Ads account to advertise with.' },
-  no_accounts: { tone: 'danger', text: 'This Google login has no active Google Ads account. Create one at ads.google.com, or sign in with another login.' },
-  no_access: { tone: 'danger', text: "Google didn't give Oyklane lasting access. Sign in again and allow every permission asked for." },
-  cancelled: { tone: 'info', text: 'Google sign-in was cancelled.' },
-  expired: { tone: 'danger', text: 'That sign-in link expired. Press Continue with Google again.' },
-  failed: { tone: 'danger', text: "Google sign-in didn't finish. Try again in a minute." },
-};
+/** What a network's return to Settings means, in words (Google and Amazon sign in the same way). */
+const returns = (network: string): Record<string, { tone: 'ok' | 'info' | 'danger'; text: string }> => ({
+  connected: { tone: 'ok', text: `${network} is connected.` },
+  choose: { tone: 'info', text: `Signed in with ${network}. Choose the account to advertise with.` },
+  no_accounts: {
+    tone: 'danger',
+    text:
+      network === 'Amazon'
+        ? 'This Amazon login has no advertising account in that region. Register at advertising.amazon.com, or choose another region.'
+        : 'This Google login has no active Google Ads account. Create one at ads.google.com, or sign in with another login.',
+  },
+  no_access: { tone: 'danger', text: `${network} didn't give Oyklane lasting access. Sign in again and allow every permission asked for.` },
+  cancelled: { tone: 'info', text: `${network} sign-in was cancelled.` },
+  expired: { tone: 'danger', text: `That sign-in link expired. Press Continue with ${network} again.` },
+  failed: { tone: 'danger', text: `${network} sign-in didn't finish. Try again in a minute.` },
+});
 
-/** "Continue with Google", then the Google Ads account to use. */
-function GoogleConnect(props: { connection: Connection; onDone: (c: Connection) => void }) {
+const AMAZON_REGIONS = {
+  NA: 'North America (US, Canada, Mexico, Brazil)',
+  EU: 'Europe, India and the Middle East',
+  FE: 'Japan, Australia and Singapore',
+} as const;
+
+/** "Continue with Google" (or Amazon), then the account to advertise with. */
+function SignInConnect(props: { connection: Connection; onDone: (c: Connection) => void }) {
   const { accountId, canEdit } = useAccount();
   const c = props.connection;
+  const amazon = c.networkKey === 'amazon';
+  const network = amazon ? 'Amazon' : 'Google';
+  const [region, setRegion] = useState<keyof typeof AMAZON_REGIONS>('NA');
   const [signedIn, setSignedIn] = useState<{ email: string | null; accounts: SignInChoice[] } | null>(null);
   const [choice, setChoice] = useState(c.account?.id ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const path = { params: { path: { accountId, networkKey: 'google' as const } } };
+  const path = { params: { path: { accountId, networkKey: c.networkKey as 'google' | 'amazon' } } };
 
   useEffect(() => {
     unwrap<{ email: string | null; accounts: SignInChoice[] }>(api.GET('/v1/ad-accounts/{accountId}/connections/{networkKey}/accounts', path))
@@ -71,7 +86,11 @@ function GoogleConnect(props: { connection: Connection; onDone: (c: Connection) 
     setBusy(true);
     setError('');
     try {
-      const { url } = await unwrap<{ url: string }>(api.POST('/v1/ad-accounts/{accountId}/connections/{networkKey}/sign-in', path));
+      const { url } = await unwrap<{ url: string }>(
+        api.POST('/v1/ad-accounts/{accountId}/connections/{networkKey}/sign-in', {
+          params: { ...path.params, query: amazon ? { region } : {} },
+        }),
+      );
       window.location.assign(url);
     } catch (caught) {
       setError(errorText(caught));
@@ -85,7 +104,7 @@ function GoogleConnect(props: { connection: Connection; onDone: (c: Connection) 
       props.onDone(
         await unwrap<Connection>(
           api.POST('/v1/ad-accounts/{accountId}/connections/{networkKey}', {
-            params: { path: { accountId, networkKey: 'google' } },
+            params: { path: { accountId, networkKey: c.networkKey as 'google' | 'amazon' } },
             body: { adAccountId: choice, pageId: null },
           }),
         ),
@@ -101,7 +120,7 @@ function GoogleConnect(props: { connection: Connection; onDone: (c: Connection) 
     try {
       await unwrap(api.POST('/v1/ad-accounts/{accountId}/connections/{networkKey}/sign-out', path));
       setSignedIn({ email: null, accounts: [] });
-      props.onDone({ ...c, ready: false, summary: 'Not connected', action: 'Sign in with Google and choose the Google Ads account to advertise with.', account: null });
+      props.onDone({ ...c, ready: false, summary: 'Not connected', action: `Sign in with ${network} and choose the account to advertise with.`, account: null });
     } catch (caught) {
       setError(errorText(caught));
     } finally {
@@ -114,7 +133,7 @@ function GoogleConnect(props: { connection: Connection; onDone: (c: Connection) 
     <div className="mt-3 border-t border-line pt-3">
       {signedIn?.email ? (
         <p className="mb-2 text-[13px]">
-          Signed in with Google as <b>{signedIn.email}</b>.{' '}
+          Signed in with {network} as <b>{signedIn.email}</b>.{' '}
           {canEdit ? (
             <button type="button" onClick={() => void signOut()} className="cursor-pointer text-[12px] font-semibold text-brand" disabled={busy}>
               Sign out
@@ -129,8 +148,8 @@ function GoogleConnect(props: { connection: Connection; onDone: (c: Connection) 
               key={a.id}
               name="google-account"
               value={a.id}
-              title={`${a.name} · ${a.id.replace(/(\d{3})(\d{3})(\d{4})/, '$1-$2-$3')}`}
-              hint={`${a.currency} · ${a.timezone}${a.via ? ' · through your manager account' : ''}${a.test ? ' · test account' : ''}`}
+              title={amazon ? a.name : `${a.name} · ${a.id.replace(/(\d{3})(\d{3})(\d{4})/, '$1-$2-$3')}`}
+              hint={`${a.currency} · ${a.timezone}${a.via && !amazon ? ' · through your manager account' : ''}${a.test ? ' · test account' : ''}`}
               checked={choice === a.id}
               onChange={() => setChoice(a.id)}
             />
@@ -141,17 +160,28 @@ function GoogleConnect(props: { connection: Connection; onDone: (c: Connection) 
       <div className="flex flex-wrap gap-2">
         {!c.ready && accounts.length > 0 ? (
           <Button variant="primary" onClick={() => void use()} disabled={!canEdit || busy || !choice}>
-            {busy ? 'Checking with Google…' : 'Use this account'}
+            {busy ? `Checking with ${network}…` : 'Use this account'}
           </Button>
+        ) : null}
+        {amazon && !c.ready ? (
+          <Select aria-label="Where you sell on Amazon" className="max-w-80" value={region} onChange={(e) => setRegion(e.target.value as keyof typeof AMAZON_REGIONS)}>
+            {Object.entries(AMAZON_REGIONS).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </Select>
         ) : null}
         {!signedIn?.email || c.summary !== 'Connected' ? (
           <Button variant={accounts.length > 0 && !c.ready ? 'secondary' : 'primary'} onClick={() => void signIn()} disabled={!canEdit || busy}>
-            {signedIn?.email ? 'Sign in with another Google login' : 'Continue with Google'}
+            {signedIn?.email || (amazon && accounts.length > 0) ? `Sign in with another ${network} login` : `Continue with ${network}`}
           </Button>
         ) : null}
       </div>
       <p className="mt-2 text-[12px] text-mute">
-        Oyklane only manages ads in the account you choose. Google bills that account directly. You can sign out here, or remove Oyklane from your Google account at any time.
+        {amazon
+          ? 'Oyklane only manages Sponsored Products in the marketplace you choose. Amazon bills that account directly. You can sign out here at any time.'
+          : 'Oyklane only manages ads in the account you choose. Google bills that account directly. You can sign out here, or remove Oyklane from your Google account at any time.'}
       </p>
     </div>
   );
@@ -237,7 +267,7 @@ function ConnectionCard(props: { connection: Connection; checking: boolean; onCh
       {c.account || c.page ? (
         <div className="mt-2">
           {c.account ? (
-            <Row label={c.networkKey === 'google' ? 'Google Ads account' : 'Ad account'}>
+            <Row label={c.networkKey === 'google' ? 'Google Ads account' : c.networkKey === 'amazon' ? 'Amazon marketplace' : 'Ad account'}>
               {c.account.name ? `${c.account.name} · ` : ''}
               <span className="tabular-nums">{c.account.id}</span>
               {c.account.currency ? ` · ${c.account.currency}` : ''}
@@ -255,7 +285,7 @@ function ConnectionCard(props: { connection: Connection; checking: boolean; onCh
           {c.checkedAt ? <Row label="Last checked">{shortDate(c.checkedAt)}</Row> : null}
         </div>
       ) : null}
-      {c.via === 'direct' && c.signIn ? <GoogleConnect connection={c} onDone={props.onDone} /> : null}
+      {c.via === 'direct' && c.signIn ? <SignInConnect connection={c} onDone={props.onDone} /> : null}
       {c.via === 'direct' && !c.signIn ? <DirectForm connection={c} onDone={props.onDone} /> : null}
     </div>
   );
@@ -425,7 +455,7 @@ function BusinessDetails() {
 
 function Returned() {
   const params = useSearchParams();
-  const result = RETURNS[params.get('google') ?? ''];
+  const result = params.get('amazon') ? returns('Amazon')[params.get('amazon')!] : returns('Google')[params.get('google') ?? ''];
   return result ? <Banner tone={result.tone}>{result.text}</Banner> : null;
 }
 

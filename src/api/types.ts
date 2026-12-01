@@ -43,6 +43,8 @@ export interface Audience {
   gender: 'all' | 'male' | 'female';
   languages: string[];
   interests: string[];
+  /** Search words to target (Amazon manual targeting). Empty: automatic. */
+  keywords?: string[];
 }
 
 export interface AdSet {
@@ -72,6 +74,8 @@ export interface AdContent {
   cta: CallToAction;
   destinationUrl: string;
   utm: Record<string, string>;
+  /** Products advertised on Amazon: a seller SKU or an ASIN. */
+  products?: { sku?: string; asin?: string }[];
 }
 
 export interface Ad {
@@ -139,6 +143,9 @@ export interface Network {
   needsConnection?: boolean;
   minHeadlines?: number;
   requiresDescription?: boolean;
+  /** Ads name products (SKU or ASIN) instead of images and text (Amazon). */
+  requiresProducts?: boolean;
+  usesCreative?: boolean;
 }
 
 /** One network and what it still needs, from Settings ▸ Connections. */
