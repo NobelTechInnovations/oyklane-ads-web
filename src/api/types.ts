@@ -58,7 +58,7 @@ export interface AdSet {
   startsAt: string | null;
   endsAt: string | null;
   audience: Audience;
-  bidStrategy: 'auto' | 'cpc_cap' | 'cpm' | 'target_cpa';
+  bidStrategy: 'auto' | 'cpc_cap' | 'cpm' | 'target_cpa' | 'target_roas';
   bidAmount: string | null;
   networks: { key: string; budgetPercent: number | null }[];
   /** On an automatic split: the shares the budget allocator set (null: even). */

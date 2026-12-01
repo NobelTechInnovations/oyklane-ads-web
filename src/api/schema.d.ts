@@ -661,7 +661,7 @@ export interface paths {
                          * @default auto
                          * @enum {string}
                          */
-                        bidStrategy?: "auto" | "cpc_cap" | "cpm" | "target_cpa";
+                        bidStrategy?: "auto" | "cpc_cap" | "cpm" | "target_cpa" | "target_roas";
                         bidAmount?: string | null;
                         networks: {
                             key: string;
@@ -763,7 +763,7 @@ export interface paths {
                             keywords?: string[];
                         };
                         /** @enum {string} */
-                        bidStrategy?: "auto" | "cpc_cap" | "cpm" | "target_cpa";
+                        bidStrategy?: "auto" | "cpc_cap" | "cpm" | "target_cpa" | "target_roas";
                         bidAmount?: string | null;
                         networks?: {
                             key: string;

@@ -43,7 +43,15 @@ const BIDS = {
   cpc_cap: 'Cost per click limit',
   cpm: 'Cost per 1,000 impressions',
   target_cpa: 'Target cost per result',
+  target_roas: 'Target return on ad spend',
 } as const;
+
+/** Target return: "400" (%) is a ratio of 4, kept in millionths: "4000000". */
+const roasToMicros = (percent: string) => {
+  const n = Number(percent.trim().replace('%', ''));
+  return Number.isFinite(n) && n > 0 ? String(Math.round(n * 10_000)) : null;
+};
+const microsToRoas = (micros: string | null) => (micros ? String(Math.round(Number(micros) / 10_000)) : '');
 const AGES = Array.from({ length: 53 }, (_, i) => i + 13);
 
 interface Ids {
@@ -130,7 +138,7 @@ const adSetForm = (s: AdSet): AdSetForm => ({
   languages: s.audience.languages,
   keywords: toLines(s.audience.keywords),
   bidStrategy: s.bidStrategy,
-  bidAmount: microsToInput(s.bidAmount),
+  bidAmount: s.bidStrategy === 'target_roas' ? microsToRoas(s.bidAmount) : microsToInput(s.bidAmount),
 });
 const adForm = (a: Ad): AdForm => ({
   name: a.name,
@@ -276,8 +284,14 @@ function CreateFlow() {
     run(async () => {
       const budget = toMicros(adSet.budget);
       if (!budget) throw new ApiError('Enter the budget as a number, for example 500.', 0);
-      const bidAmount = adSet.bidStrategy === 'auto' ? null : toMicros(adSet.bidAmount);
-      if (adSet.bidStrategy !== 'auto' && !bidAmount) throw new ApiError('Enter the bid amount as a number.', 0);
+      const bidAmount =
+        adSet.bidStrategy === 'auto'
+          ? null
+          : adSet.bidStrategy === 'target_roas'
+            ? roasToMicros(adSet.bidAmount)
+            : toMicros(adSet.bidAmount);
+      if (adSet.bidStrategy !== 'auto' && !bidAmount)
+        throw new ApiError(adSet.bidStrategy === 'target_roas' ? 'Enter the target return in percent, for example 400.' : 'Enter the bid amount as a number.', 0);
       const body = {
         name: adSet.name.trim(),
         budgetType: adSet.budgetType,
@@ -569,7 +583,15 @@ function CreateFlow() {
                   </Select>
                 </Field>
                 {adSet.bidStrategy !== 'auto' ? (
-                  <Field label="Amount (₹)" htmlFor="bid-amount">
+                  <Field
+                    label={adSet.bidStrategy === 'target_roas' ? 'Target return (%)' : 'Amount'}
+                    htmlFor="bid-amount"
+                    hint={
+                      adSet.bidStrategy === 'target_roas'
+                        ? 'For example 400: every 1 spent should bring 4 in sales. Google and Oyklane stores bid for it; Meta bids automatically.'
+                        : 'In your account currency.'
+                    }
+                  >
                     <TextInput id="bid-amount" inputMode="decimal" value={adSet.bidAmount} onChange={(e) => editing({ bidAmount: e.target.value })} />
                   </Field>
                 ) : null}
