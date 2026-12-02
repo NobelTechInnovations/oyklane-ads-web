@@ -8,11 +8,15 @@ import { errorText, unwrap } from '@/api/request';
 import type { BreakdownRow, Connection } from '@/api/types';
 import { NetworkGate } from '@/components/network-gate';
 import { AskData } from '@/components/ask-data';
+import { NetworkPlacements } from '@/components/network-placements';
+import { VerifiedSales } from '@/components/verified-sales';
 import { Banner, Button, DataTable, PageHeader, Select, Tabs } from '@/ui';
 
 const DIMENSIONS = { age: 'Age', gender: 'Gender', country: 'Country', region: 'Region', placement: 'Placement', device: 'Device' } as const;
 type Dimension = keyof typeof DIMENSIONS;
 const RANGES = { '7': 'Last 7 days', '30': 'Last 30 days', '90': 'Last 90 days' } as const;
+const VIEWS = ['Audience', 'Verified sales', 'Stores and websites'] as const;
+type View = (typeof VIEWS)[number];
 
 function Breakdown({ connection, dimension, range }: { connection: Connection; dimension: Dimension; range: keyof typeof RANGES }) {
   const { accountId } = useAccount();
@@ -78,12 +82,13 @@ export default function AnalyticsPage() {
   const [networkKey, setNetworkKey] = useState('meta');
   const [dimension, setDimension] = useState<Dimension>('age');
   const [range, setRange] = useState<keyof typeof RANGES>('30');
+  const [view, setView] = useState<View>('Audience');
   const labels = Object.values(DIMENSIONS);
   return (
     <>
       <PageHeader
         title="Analytics"
-        subtitle="Who saw your ads and where, across your whole ad account."
+        subtitle="Who saw your ads and where, and the sales behind them, across your whole ad account."
         actions={
           <Select aria-label="Date range" className="max-w-40" value={range} onChange={(e) => setRange(e.target.value as typeof range)}>
             {Object.entries(RANGES).map(([value, label]) => (
@@ -95,20 +100,27 @@ export default function AnalyticsPage() {
         }
       />
       <AskData />
-      <NetworkGate networkKey={networkKey} onChange={setNetworkKey}>
-        {(connection) => (
-          <>
-            <div className="mb-2">
-              <Tabs
-                items={labels}
-                active={DIMENSIONS[dimension]}
-                onChange={(label) => setDimension((Object.keys(DIMENSIONS) as Dimension[]).find((d) => DIMENSIONS[d] === label)!)}
-              />
-            </div>
-            <Breakdown connection={connection} dimension={dimension} range={range} />
-          </>
-        )}
-      </NetworkGate>
+      <div className="mb-4">
+        <Tabs items={[...VIEWS]} active={view} onChange={(v) => setView(v as View)} />
+      </div>
+      {view === 'Verified sales' ? <VerifiedSales days={Number(range)} /> : null}
+      {view === 'Stores and websites' ? <NetworkPlacements days={Number(range)} /> : null}
+      {view === 'Audience' ? (
+        <NetworkGate networkKey={networkKey} onChange={setNetworkKey}>
+          {(connection) => (
+            <>
+              <div className="mb-2">
+                <Tabs
+                  items={labels}
+                  active={DIMENSIONS[dimension]}
+                  onChange={(label) => setDimension((Object.keys(DIMENSIONS) as Dimension[]).find((d) => DIMENSIONS[d] === label)!)}
+                />
+              </div>
+              <Breakdown connection={connection} dimension={dimension} range={range} />
+            </>
+          )}
+        </NetworkGate>
+      ) : null}
     </>
   );
 }

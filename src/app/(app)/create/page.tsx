@@ -154,6 +154,42 @@ const adForm = (a: Ad): AdForm => ({
   products: toLines((a.current.products ?? []).map((p) => p.asin ?? p.sku ?? '')),
 });
 
+/** The part of the budget a network gets: its own share, else the automatic one, else even. */
+function networkBudget(form: AdSetForm, key: string): number {
+  const budget = Number(toMicros(form.budget) ?? 0);
+  if (!form.networks.includes(key)) return 0;
+  const share = form.split?.[key] ?? form.autoSplit?.[key] ?? 100 / form.networks.length;
+  return (budget * share) / 100;
+}
+
+/**
+ * Edits after which a network's delivery learns again (Meta's "learning phase"): a budget change
+ * of more than 20%, a new audience, bid or ad. Sellers rarely know, and results dip for a week.
+ */
+function learningResets(before: AdSetForm, after: AdSetForm, adChanged: boolean, key: string): string[] {
+  const out: string[] = [];
+  const was = networkBudget(before, key);
+  const now = networkBudget(after, key);
+  if (before.budgetType !== after.budgetType) out.push('the budget type changes');
+  else if (was > 0 && now > 0 && Math.abs(now / was - 1) > 0.2)
+    out.push(`its budget ${now > was ? 'rises' : 'falls'} by ${Math.round(Math.abs(now / was - 1) * 100)}%`);
+  const audience = (f: AdSetForm) =>
+    JSON.stringify([
+      f.locations.map((l) => `${l.type}:${l.value}`).sort(),
+      f.ageMin,
+      f.ageMax,
+      f.gender,
+      [...f.languages].sort(),
+      f.customAudiences.map((a) => a.id).sort(),
+    ]);
+  if (audience(before) !== audience(after)) out.push('the audience changes');
+  if (before.bidStrategy !== after.bidStrategy || before.bidAmount !== after.bidAmount) out.push('the bid changes');
+  if (adChanged) out.push('the ad changes');
+  return out;
+}
+
+const listWords = (items: string[]) => (items.length > 1 ? `${items.slice(0, -1).join(', ')} and ${items.at(-1)}` : (items[0] ?? ''));
+
 function smallest(networks: Network[], key: 'maxMedia' | 'maxHeadlines' | 'headlineMaxLength' | 'primaryTextMaxLength' | 'descriptionMaxLength', fallback: number) {
   return networks.reduce((least, n) => Math.min(least, n[key]), fallback);
 }
@@ -184,6 +220,7 @@ function CreateFlow() {
   const [error, setError] = useState('');
   const [problems, setProblems] = useState<string[]>([]);
   const [loadedAd, setLoadedAd] = useState<Ad | null>(null);
+  const [loadedSet, setLoadedSet] = useState<AdSetForm | null>(null);
   const [notice, setNotice] = useState('');
   const [picking, setPicking] = useState(false);
   const [editingExisting] = useState(() => Boolean(params.get('campaign') || params.get('adSet') || params.get('ad')));
@@ -210,7 +247,11 @@ function CreateFlow() {
       if (adSetId) {
         const loaded = await unwrap<AdSet>(api.GET('/v1/ad-accounts/{accountId}/ad-sets/{id}', byId(adSetId)));
         campaignId = loaded.campaignId;
-        if (!cancelled) setAdSet({ ...adSetForm(loaded), autoSplit: loaded.autoSplit ?? null });
+        if (!cancelled) {
+          const form = { ...adSetForm(loaded), autoSplit: loaded.autoSplit ?? null };
+          setAdSet(form);
+          setLoadedSet(form);
+        }
       } else if (!cancelled) {
         setAdSet((form) => ({ ...form, networks: usable.map((n) => n.key) }));
       }
@@ -237,6 +278,14 @@ function CreateFlow() {
     // Loads once, from the address the page was opened with.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Editing what is live on Meta restarts its learning: say so before it is saved.
+  const liveOnMeta = loadedAd?.deliveries.some((d) => d.networkKey === 'meta' && d.state === 'live') ?? false;
+  const adChanged =
+    loadedAd !== null &&
+    (JSON.stringify(adForm(loadedAd)) !== JSON.stringify(ad) ||
+      [...loadedAd.current.assetIds].sort().join() !== media.map((m) => m.id).sort().join());
+  const resets = loadedSet && liveOnMeta && adSet.networks.includes('meta') ? learningResets(loadedSet, adSet, adChanged, 'meta') : [];
 
   const chosen = catalog.filter((n) => adSet.networks.includes(n.key));
   const limits = {
@@ -756,6 +805,12 @@ function CreateFlow() {
               </Banner>
             ) : null}
             {notice ? <Banner tone="ok">{notice}</Banner> : null}
+            {resets.length && step > 0 ? (
+              <Banner tone="info">
+                <b>Meta will start learning again</b> because {listWords(resets)}. For about a week its results can be less steady and
+                cost more. Make your changes together rather than one at a time.
+              </Banner>
+            ) : null}
           <div className="flex flex-wrap items-center gap-2">
             {step > 0 ? <Button onClick={() => setStep(step - 1)}>Back</Button> : null}
             {step === 0 ? (
