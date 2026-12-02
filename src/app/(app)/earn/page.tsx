@@ -6,6 +6,7 @@ import { api } from '@/api/client';
 import { count, money, shortDate } from '@/api/format';
 import { errorText, unwrap } from '@/api/request';
 import { AdUnits } from '@/components/ad-units';
+import { SiteBlocks } from '@/components/site-blocks';
 import { Banner, Button, DataTable, Field, PageHeader, Section, Select, Status, TextInput } from '@/ui';
 
 interface Site {
@@ -188,6 +189,7 @@ function SiteCard(props: { site: Site; onChanged: () => void }) {
               : 'Oyklane checks new websites, usually within a working day. You can add ad units and their code now; ads start once approved.'}
           </p>
           <AdUnits siteId={site.id} currency={site.currency} />
+          <SiteBlocks siteId={site.id} categoryNames={CATEGORIES} />
           <details className="text-[12px]">
             <summary className="cursor-pointer text-mute">Site-wide slots (older code, still works)</summary>
             <pre className="mt-2 overflow-x-auto rounded-md border border-line bg-soft p-3 text-[12px] leading-relaxed">{site.snippet}</pre>

@@ -1555,6 +1555,9 @@ export interface paths {
                         /** @default [] */
                         keywords?: string[];
                         visitorId: string;
+                        category?: ("fashion" | "beauty" | "jewellery" | "electronics" | "home" | "food" | "health" | "baby_kids" | "sports" | "books_media" | "travel" | "finance" | "education" | "automotive" | "services" | "other") | null;
+                        userAgent?: string | null;
+                        pageUrl?: string | null;
                     };
                 };
             };
@@ -2696,6 +2699,71 @@ export interface paths {
                 };
             };
         };
+        trace?: never;
+    };
+    "/v1/ad-accounts/{accountId}/publisher/sites/{siteId}/blocks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the website does not show: advertiser websites and categories */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    accountId: string;
+                    siteId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        /** Replace what the website does not show (subdomains of a blocked website count too) */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    accountId: string;
+                    siteId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        domains: string[];
+                        categories: string[];
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/ad-accounts/{accountId}/publisher/sites/{siteId}/units": {
