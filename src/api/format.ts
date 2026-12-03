@@ -1,13 +1,6 @@
 const MICROS_PER_PAISA = BigInt(10_000);
 const PAISE_PER_RUPEE = BigInt(100);
 
-/** "500000000" micros → "₹500". */
-export function rupees(micros: string | null | undefined): string {
-  if (micros === null || micros === undefined) return '—';
-  const paise = Number(BigInt(micros) / MICROS_PER_PAISA);
-  return '₹' + (paise / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 });
-}
-
 /** "500" or "499.50" → micros, or null if it is not an amount. */
 export function toMicros(value: string): string | null {
   const match = /^(\d{1,12})(?:\.(\d{1,2}))?$/.exec(value.trim().replaceAll(',', ''));

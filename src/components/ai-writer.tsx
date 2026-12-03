@@ -124,7 +124,7 @@ export function AiWriter(props: {
           className="min-h-14"
           maxLength={500}
           value={product}
-          placeholder="e.g. Handmade 925 silver rings from ₹499, free shipping across India"
+          placeholder="e.g. Handmade 925 silver rings, free shipping, gift box included"
           onChange={(e) => setProduct(e.target.value)}
         />
       </Field>

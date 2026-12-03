@@ -37,9 +37,26 @@ function useList(key: string, load: () => Promise<Option[]>) {
 
 const toOptions = (places: Place[]) => places.map((p) => ({ value: p.id, label: p.name }));
 
+/** The country of the browser's language settings ("en-GB" → United Kingdom), or null if unknown. */
+export function browserCountry(): Location | null {
+  try {
+    const region = new Intl.Locale(navigator.language).maximize().region;
+    if (!region || !/^[A-Z]{2}$/.test(region)) return null;
+    // Named in English, like the rest of the app and the country list.
+    return { type: 'country', value: region, label: new Intl.DisplayNames(['en'], { type: 'region' }).of(region) ?? region };
+  } catch {
+    return null;
+  }
+}
+
 /** Country → state → city dropdowns (and PIN codes for India) that add chips to the list. */
 export function LocationPicker(props: { value: Location[]; onChange: (locations: Location[]) => void }) {
-  const [country, setCountry] = useState('IN');
+  const [country, setCountry] = useState('');
+  // Start on a country already chosen, else the browser's own; set after loading so server and browser render alike.
+  useEffect(() => {
+    setCountry((current) => current || props.value.find((l) => l.type === 'country')?.value || browserCountry()?.value || '');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [state, setState] = useState('');
   const [city, setCity] = useState('');
   const [pin, setPin] = useState('');

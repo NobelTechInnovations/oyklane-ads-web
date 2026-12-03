@@ -64,12 +64,12 @@ function PhoneAd() {
           <span className="text-mute">Sponsored</span>
         </span>
       </div>
-      <p className="mb-2 text-[10px]">Handmade 925 silver rings. Free shipping across India.</p>
+      <p className="mb-2 text-[10px]">Handmade 925 silver rings. Free shipping on every order.</p>
       <div className="grid aspect-[4/5] place-items-center rounded-lg bg-[linear-gradient(135deg,#0b503d,#1f7a5d)]">
         <span className="grid h-20 w-20 place-items-center rounded-full bg-lime text-[11px] font-extrabold text-brand">SILVER</span>
       </div>
       <div className="mt-2 flex items-center justify-between gap-2 rounded-md bg-soft px-2 py-1.5">
-        <span className="text-[10px] font-bold">Rings from ₹499</span>
+        <span className="text-[10px] font-bold">New rings every week</span>
         <span className="rounded bg-white px-2 py-0.5 text-[9px] font-bold">Shop now</span>
       </div>
     </div>

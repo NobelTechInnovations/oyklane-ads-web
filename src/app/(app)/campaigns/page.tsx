@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useAccount } from '@/api/account';
 import { api } from '@/api/client';
 import { useConnections } from '@/api/connections';
-import { count, dayString, microsToInput, money, percent, rupees, toMicros } from '@/api/format';
+import { count, dayString, microsToInput, money, percent, toMicros } from '@/api/format';
 import { errorText, unwrap } from '@/api/request';
 import type { Ad, AdSet, Campaign, ConfiguredStatus, ImportedItem, InsightNumbers, Insights, Page } from '@/api/types';
 import { Delivery } from '@/components/delivery';
@@ -298,7 +298,7 @@ export default function CampaignsPage() {
     if (level === 'Campaigns') return GOALS[(row as Campaign).objective];
     if (level === 'Ad sets') {
       const set = row as AdSet;
-      return `${rupees(set.budget)} ${set.budgetType === 'daily' ? 'daily' : 'total'}`;
+      return `${money(set.budget, currency)} ${set.budgetType === 'daily' ? 'daily' : 'total'}`;
     }
     const ad = row as Ad;
     return `v${ad.current.number} · ${ad.current.reviewState.replace('_', ' ')}`;

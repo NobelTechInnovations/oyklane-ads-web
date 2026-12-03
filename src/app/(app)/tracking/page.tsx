@@ -184,8 +184,9 @@ function Install({ site }: { site: TrackedSite }) {
   const example = `<script>
   // On the order confirmation page:
   oyk('track', 'Purchase', {
-    value: 1499.50, currency: 'INR', order_id: 'ORDER-1001',
-    items: [{ id: 'SKU-1', quantity: 1, price: 1499.50 }],
+    value: 49.90, currency: 'USD', // your store's currency
+    order_id: 'ORDER-1001',
+    items: [{ id: 'SKU-1', quantity: 1, price: 49.90 }],
     email: 'buyer@example.com' // optional; hashed in the browser
   });
 </script>`;

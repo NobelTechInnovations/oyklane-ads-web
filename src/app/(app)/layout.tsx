@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import type { ReactNode } from 'react';
+import { useCurrency } from '@/api/account';
 import { api } from '@/api/client';
 import { SessionGate, useSession } from '@/api/session';
 import { AppShell } from '@/ui/app-shell';
@@ -42,13 +43,21 @@ function AccountMenu() {
   );
 }
 
+function AccountCurrency() {
+  const currency = useCurrency();
+  return currency ? <>{currency} · </> : null;
+}
+
 function AccountFooter() {
   const { memberships } = useSession();
   const membership = memberships[0];
   return (
     <>
       <div className="font-semibold text-ink">{membership?.organisationName}</div>
-      <div>Ad account · INR · {membership?.role}</div>
+      <div>
+        Ad account · {membership?.adAccountIds[0] ? <AccountCurrency /> : null}
+        {membership?.role}
+      </div>
     </>
   );
 }

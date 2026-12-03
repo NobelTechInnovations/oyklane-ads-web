@@ -4,16 +4,16 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
-import { useAccount } from '@/api/account';
+import { useAccount, useCurrency } from '@/api/account';
 import { assetUrl } from '@/api/assets';
 import { api } from '@/api/client';
-import { fromLocalInput, microsToInput, rupees, shortDate, toLocalInput, toMicros } from '@/api/format';
+import { fromLocalInput, microsToInput, money, shortDate, toLocalInput, toMicros } from '@/api/format';
 import { ApiError, errorText, unwrap } from '@/api/request';
 import type { Ad, AdSet, Asset, AssetIssue, CallToAction, Campaign, Connection, Location, Network, Objective } from '@/api/types';
 import { AdPreview, CTA_LABELS } from '@/components/ad-preview';
 import { AiWriter } from '@/components/ai-writer';
 import { Delivery } from '@/components/delivery';
-import { LocationPicker } from '@/components/location-picker';
+import { browserCountry, LocationPicker } from '@/components/location-picker';
 import { MediaPicker } from '@/components/media-picker';
 import { PolicyCheck } from '@/components/policy-check';
 import { StoreProductPicker } from '@/components/store-products';
@@ -108,10 +108,11 @@ const NEW_AD_SET: AdSetForm = {
   networks: [],
   split: null,
   budgetType: 'daily',
-  budget: '500',
+  budget: '',
   startsAt: '',
   endsAt: '',
-  locations: [{ type: 'country', value: 'IN', label: 'India' }],
+  // A new ad set starts in the visitor's own country, from the browser (set after the page loads).
+  locations: [],
   ageMin: 18,
   ageMax: 65,
   gender: 'all',
@@ -224,6 +225,13 @@ function CreateFlow() {
   const [notice, setNotice] = useState('');
   const [picking, setPicking] = useState(false);
   const [editingExisting] = useState(() => Boolean(params.get('campaign') || params.get('adSet') || params.get('ad')));
+  const currency = useCurrency();
+  const [newAdSet] = useState(() => !params.get('adSet') && !params.get('ad'));
+  useEffect(() => {
+    if (!newAdSet) return;
+    const own = browserCountry();
+    if (own) setAdSet((current) => (current.locations.length ? current : { ...current, locations: [own] }));
+  }, [newAdSet]);
 
   useEffect(() => {
     let cancelled = false;
@@ -336,7 +344,7 @@ function CreateFlow() {
   const saveAdSet = () =>
     run(async () => {
       const budget = toMicros(adSet.budget);
-      if (!budget) throw new ApiError('Enter the budget as a number, for example 500.', 0);
+      if (!budget) throw new ApiError('Enter the budget as an amount, such as 20 or 12.50.', 0);
       const bidAmount =
         adSet.bidStrategy === 'auto'
           ? null
@@ -503,7 +511,7 @@ function CreateFlow() {
                     <span className="text-[13px]">
                       <b>{network.name}</b>
                       <span className="block text-[12px] text-mute">
-                        {network.needsConnection ? 'Minimum budget set by the network' : `Minimum ${rupees(network.minDailyBudget)} a day`}
+                        {network.needsConnection ? 'Minimum budget set by the network' : `Minimum ${money(network.minDailyBudget, currency)} a day`}
                       </span>
                       {network.needsConnection && !connections.some((c) => c.networkKey === network.key && c.ready) ? (
                         <span className="block text-[12px] text-danger">
@@ -616,7 +624,7 @@ function CreateFlow() {
                 />
                 </div>
                 <div className="grid gap-3 sm:grid-cols-3">
-                <Field label={adSet.budgetType === 'daily' ? 'Daily budget (₹)' : 'Total budget (₹)'} htmlFor="budget">
+                <Field label={`${adSet.budgetType === 'daily' ? 'Daily' : 'Total'} budget${currency ? ` (${currency})` : ''}`} htmlFor="budget">
                   <TextInput id="budget" inputMode="decimal" value={adSet.budget} onChange={(e) => editing({ budget: e.target.value })} />
                 </Field>
                   <Field label="Start" htmlFor="starts" hint="Empty: when approved.">
@@ -885,7 +893,7 @@ function CreateFlow() {
           <h2 className="text-[14px] font-semibold">Summary</h2>
           <dl className="mt-1 text-[13px]">
             <Row label="Goal">{goalName(campaign.objective).replace(' campaign', '')}</Row>
-            <Row label={adSet.budgetType === 'daily' ? 'Daily budget' : 'Total budget'}>{rupees(toMicros(adSet.budget))}</Row>
+            <Row label={adSet.budgetType === 'daily' ? 'Daily budget' : 'Total budget'}>{money(toMicros(adSet.budget), currency)}</Row>
             <Row label="Runs">
               {adSet.startsAt ? shortDate(fromLocalInput(adSet.startsAt)) : 'When approved'} – {adSet.endsAt ? shortDate(fromLocalInput(adSet.endsAt)) : 'until turned off'}
             </Row>
