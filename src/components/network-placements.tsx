@@ -13,6 +13,8 @@ interface Placement {
   name: string;
   impressions: number;
   viewable: number;
+  /** Different people who saw the ads there. */
+  reach?: number;
   clicks: number;
   invalidClicks: number;
   spend: string;
@@ -70,15 +72,16 @@ export function NetworkPlacements(props: { days: number }) {
     <>
       <p className="mb-3 max-w-3xl text-[13px]">
         Every Oyklane store and website your ads showed on, by name. Clicks from robots, repeated or too fast are kept out and never
-        charged. Stop any place that does not work for you; your ads stop showing there right away.
+        charged. Stop any place that does not work for you; your ads stop showing there right away. Stopping one place on
+        a store or website stops your ads on all of it.
       </p>
       {error ? <Banner tone="danger">{error}</Banner> : null}
       {rows === null ? (
         <p className="text-[13px] text-mute">Loading…</p>
       ) : rows.length ? (
         <DataTable
-          columns={['Placement', 'Impressions', 'Viewable', 'Clicks', 'Not charged', 'Spent', 'Sales', 'Sales value', 'Cost per sale', '']}
-          minWidth={980}
+          columns={['Placement', 'Impressions', 'Viewable', 'Reached', 'Clicks', 'Not charged', 'Spent', 'Sales', 'Sales value', 'Cost per sale', '']}
+          minWidth={1060}
           rows={rows.map((p) => [
             <span key="n" className={p.excluded ? 'text-mute' : ''}>
               {p.name}
@@ -86,6 +89,7 @@ export function NetworkPlacements(props: { days: number }) {
             </span>,
             count(p.impressions),
             share(p.viewable, p.impressions),
+            p.reach === undefined ? '—' : count(p.reach),
             count(p.clicks),
             count(p.invalidClicks),
             money(p.spend, currency),
