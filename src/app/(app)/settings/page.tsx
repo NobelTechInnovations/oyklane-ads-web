@@ -2,10 +2,10 @@
 
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
-import { useAccount } from '@/api/account';
+import { useAccount, useCurrency } from '@/api/account';
 import { api } from '@/api/client';
 import { useConnections } from '@/api/connections';
-import { money, shortDate } from '@/api/format';
+import { microsToInput, money, shortDate, toMicros } from '@/api/format';
 import { errorText, unwrap } from '@/api/request';
 import type { Asset, BusinessProfile, Connection, SignInChoice } from '@/api/types';
 import { MediaPicker } from '@/components/media-picker';
@@ -582,6 +582,7 @@ export default function SettingsPage() {
       <BusinessDetails />
       <WalletSection />
       <NetworkBilling />
+      <ProfitSettings />
       <Notifications />
     </>
   );
@@ -616,6 +617,152 @@ function Notifications() {
       ) : (
         <Toggle label="Monday summary: last week's spend, results and best campaigns" checked={on} disabled={!canEdit} onChange={(next) => void change(next)} />
       )}
+    </Section>
+  );
+}
+
+interface Economics {
+  saved: {
+    averageOrderValue: string | null;
+    productCostPercent: number;
+    shippingPerOrder: string;
+    paymentFeePercent: number;
+    returnLossPercent: number;
+  } | null;
+  orderValue: string | null;
+  orderValueFrom: 'entered' | 'sales' | null;
+  profitPerOrder: number | null;
+  breakevenRoas: number | null;
+  realRoas: number | null;
+}
+
+/**
+ * Settings ▸ Profit: the seller's margins give the break-even ROAS. Recommendations never suggest
+ * a bigger budget while the real ROAS is under it.
+ */
+function ProfitSettings() {
+  const { accountId, canEdit } = useAccount();
+  const currency = useCurrency();
+  const [data, setData] = useState<Economics | null>(null);
+  const [form, setForm] = useState({ orderValue: '', productCost: '', shipping: '', paymentFee: '', returns: '' });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [saved, setSaved] = useState(false);
+  const path = { params: { path: { accountId } } };
+
+  const fill = (e: Economics) => {
+    setData(e);
+    setForm({
+      orderValue: microsToInput(e.saved?.averageOrderValue ?? null),
+      productCost: e.saved ? String(e.saved.productCostPercent) : '',
+      shipping: e.saved ? microsToInput(e.saved.shippingPerOrder) : '',
+      paymentFee: e.saved ? String(e.saved.paymentFeePercent) : '',
+      returns: e.saved ? String(e.saved.returnLossPercent) : '',
+    });
+  };
+
+  useEffect(() => {
+    unwrap<Economics>(api.GET('/v1/ad-accounts/{accountId}/economics', { params: { path: { accountId } } }))
+      .then(fill)
+      .catch((e) => setError(errorText(e)));
+  }, [accountId]);
+
+  const percent = (value: string) => {
+    const n = Number(value.trim() || '0');
+    return Number.isFinite(n) ? n : NaN;
+  };
+
+  const save = async () => {
+    setError('');
+    setSaved(false);
+    const orderValue = form.orderValue.trim() ? toMicros(form.orderValue) : null;
+    const shipping = toMicros(form.shipping.trim() || '0');
+    const numbers = [percent(form.productCost), percent(form.paymentFee), percent(form.returns)];
+    if ((form.orderValue.trim() && !orderValue) || !shipping || numbers.some((n) => Number.isNaN(n))) {
+      setError('Enter amounts and percentages as plain numbers.');
+      return;
+    }
+    setBusy(true);
+    try {
+      fill(
+        await unwrap<Economics>(
+          api.PUT('/v1/ad-accounts/{accountId}/economics', {
+            ...path,
+            body: {
+              averageOrderValue: orderValue,
+              productCostPercent: numbers[0]!,
+              shippingPerOrder: shipping,
+              paymentFeePercent: numbers[1]!,
+              returnLossPercent: numbers[2]!,
+            },
+          }),
+        ),
+      );
+      setSaved(true);
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const set = (key: keyof typeof form) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [key]: e.target.value }));
+  const roas = (n: number | null) => (n === null ? '—' : n.toFixed(2));
+
+  return (
+    <Section
+      id="profit"
+      title="Profit"
+      hint="Your costs per order give the ROAS you need to break even. Budget raises are not suggested while you are below it."
+    >
+      {error ? <Banner tone="danger">{error}</Banner> : null}
+      {saved ? <Banner tone="ok">Saved.</Banner> : null}
+      {data === null && !error ? <p className="text-[13px] text-mute">Loading…</p> : null}
+      {data ? (
+        <>
+          <div className="grid gap-x-3 sm:grid-cols-3">
+            <Field
+              label="Order value"
+              htmlFor="profit-aov"
+              hint={data.orderValueFrom === 'sales' && !form.orderValue ? `From your sales: ${money(data.orderValue, currency)}` : 'What a customer pays, after discounts. Leave empty to use your sales.'}
+            >
+              <TextInput id="profit-aov" inputMode="decimal" value={form.orderValue} disabled={!canEdit} onChange={set('orderValue')} />
+            </Field>
+            <Field label="Product cost (% of order value)" htmlFor="profit-cost">
+              <TextInput id="profit-cost" inputMode="decimal" value={form.productCost} disabled={!canEdit} onChange={set('productCost')} />
+            </Field>
+            <Field label="Shipping and packing per order" htmlFor="profit-shipping">
+              <TextInput id="profit-shipping" inputMode="decimal" value={form.shipping} disabled={!canEdit} onChange={set('shipping')} />
+            </Field>
+            <Field label="Payment and cash-on-delivery fees (%)" htmlFor="profit-fees">
+              <TextInput id="profit-fees" inputMode="decimal" value={form.paymentFee} disabled={!canEdit} onChange={set('paymentFee')} />
+            </Field>
+            <Field label="Lost to returns and failed deliveries (%)" htmlFor="profit-returns">
+              <TextInput id="profit-returns" inputMode="decimal" value={form.returns} disabled={!canEdit} onChange={set('returns')} />
+            </Field>
+          </div>
+          {canEdit ? (
+            <Button variant="primary" disabled={busy} onClick={() => void save()}>
+              {busy ? 'Saving…' : 'Save'}
+            </Button>
+          ) : null}
+          <dl className="mt-3 grid grid-cols-3 gap-3 border-t border-line pt-3 text-[13px]">
+            <div>
+              <dt className="text-[12px] text-mute">Profit per order before ads</dt>
+              <dd className="font-semibold tabular-nums">{data.profitPerOrder === null ? '—' : money(String(Math.round(data.profitPerOrder * 1_000_000)), currency)}</dd>
+            </div>
+            <div>
+              <dt className="text-[12px] text-mute">Break-even ROAS</dt>
+              <dd className="font-semibold tabular-nums">{roas(data.breakevenRoas)}</dd>
+            </div>
+            <div>
+              <dt className="text-[12px] text-mute">Real ROAS, last 30 days</dt>
+              <dd className="font-semibold tabular-nums">{roas(data.realRoas)}</dd>
+            </div>
+          </dl>
+          <p className="mt-2 text-[12px] text-mute">Real ROAS is the money from sales Oyklane saw on your website or store, divided by what you spent.</p>
+        </>
+      ) : null}
     </Section>
   );
 }

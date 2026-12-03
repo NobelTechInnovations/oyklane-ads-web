@@ -8,6 +8,7 @@ import { useConnections } from '@/api/connections';
 import { count, dayString, money, percent } from '@/api/format';
 import { unwrap } from '@/api/request';
 import type { Asset, Campaign, Insights, Page } from '@/api/types';
+import { AccountCheck } from '@/components/account-check';
 import { Delivery } from '@/components/delivery';
 import { RecommendationsPanel } from '@/components/recommendations';
 import { DataTable, PageHeader, Section, Stat } from '@/ui';
@@ -18,6 +19,7 @@ export default function HomePage() {
   const [campaigns, setCampaigns] = useState<Campaign[] | null>(null);
   const [media, setMedia] = useState<number | null>(null);
   const [insights, setInsights] = useState<Insights | null>(null);
+  const [checked, setChecked] = useState(0);
   const { items: connections } = useConnections();
   const meta = connections?.find((c) => c.networkKey === 'meta');
 
@@ -77,7 +79,8 @@ export default function HomePage() {
       </div>
 
       <div className="mt-3">
-        <RecommendationsPanel currency={currency} />
+        {any ? <AccountCheck onChecked={() => setChecked((n) => n + 1)} /> : null}
+        <RecommendationsPanel key={checked} currency={currency} />
       </div>
 
       <div className="mt-3 grid gap-3 xl:grid-cols-[minmax(0,1fr)_360px]">

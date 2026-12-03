@@ -7,6 +7,8 @@ import { api } from '@/api/client';
 import { count, money } from '@/api/format';
 import { errorText, unwrap } from '@/api/request';
 import { Banner, Button, Section, Tabs } from '@/ui';
+import { BasisLine, EarlySignal } from './knowledge-basis';
+import type { KnowledgeRef } from './knowledge-basis';
 
 type Action =
   | { type: 'set_budget'; adSetId: string; budget: string }
@@ -34,6 +36,10 @@ interface Recommendation {
   status: 'open' | 'applied' | 'dismissed' | 'expired';
   appliedAt: string | null;
   outcome: { days: number; before: Totals; after: Totals } | null;
+  /** Fewer than about 50 results: an early signal, not a verdict. */
+  preliminary?: boolean;
+  /** The knowledge it rests on. */
+  basis?: KnowledgeRef[];
 }
 
 const NETWORKS: Record<string, string> = { meta: 'Meta', google: 'Google', oyklane: 'Oyklane stores' };
@@ -71,7 +77,7 @@ export function RecommendationsPanel(props: { currency: string | null }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [explained, setExplained] = useState<Record<string, string>>({});
+  const [explained, setExplained] = useState<Record<string, { text: string; basis: KnowledgeRef[] }>>({});
   const path = { params: { path: { accountId } } };
 
   const load = useCallback(async () => {
@@ -152,11 +158,13 @@ export function RecommendationsPanel(props: { currency: string | null }) {
                       ) : r.impact === 'high' ? (
                         <span className="rounded bg-brand/10 px-1.5 py-0.5 text-[11px] font-semibold text-brand">High impact</span>
                       ) : null}
+                      {r.preliminary && r.status === 'open' ? <EarlySignal /> : null}
                       <span className="font-semibold">{r.title}</span>
                       <span className="text-mute">· {r.entityName}</span>
                     </div>
                     <p className="mt-0.5 text-[13px]">{r.detail}</p>
-                    {explained[r.id] ? <p className="mt-1 rounded bg-soft px-2.5 py-1.5 text-[13px]">{explained[r.id]}</p> : null}
+                    {explained[r.id] ? <p className="mt-1 rounded bg-soft px-2.5 py-1.5 text-[13px]">{explained[r.id]!.text}</p> : null}
+                    <BasisLine className="mt-1" basis={explained[r.id]?.basis.length ? explained[r.id]!.basis : r.basis} />
                     {r.status !== 'open' ? (
                       <p className="mt-1 text-[12px] text-mute">
                         {r.status === 'applied' ? 'Applied' : 'Dismissed'}
@@ -201,10 +209,10 @@ export function RecommendationsPanel(props: { currency: string | null }) {
                           onClick={async () => {
                             setBusy(`x${r.id}`);
                             try {
-                              const result = await unwrap<{ text: string }>(
+                              const result = await unwrap<{ text: string; basis?: KnowledgeRef[] }>(
                                 api.POST('/v1/ad-accounts/{accountId}/recommendations/{id}/explain', byId(r.id)),
                               );
-                              setExplained((all) => ({ ...all, [r.id]: result.text }));
+                              setExplained((all) => ({ ...all, [r.id]: { text: result.text, basis: result.basis ?? [] } }));
                             } catch (e) {
                               setError(errorText(e));
                             } finally {
