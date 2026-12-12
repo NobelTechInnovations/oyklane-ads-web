@@ -10,6 +10,8 @@ import { AutoAdsSettings } from '@/components/auto-ads-settings';
 import { ReviewChecks, SiteJobs, StageSteps, jobText, useLatestJob } from '@/components/site-process';
 import type { AutoAds, SiteReview, SiteStage } from '@/components/site-process';
 import { SiteBlocks } from '@/components/site-blocks';
+import { SiteExchange } from '@/components/site-exchange';
+import type { SiteExchangeInfo } from '@/components/site-exchange';
 import { SiteTraffic } from '@/components/site-traffic';
 import { Banner, Button, DataTable, Field, PageHeader, Section, Select, Status, Tabs, TextInput } from '@/ui';
 
@@ -37,10 +39,18 @@ interface Site {
   /** The one line for every page's <head>. */
   headCode: string;
   snippet: string;
+  /** Outside buyers (the exchange): on or off, the name in sellers.json, the ads.txt check. */
+  exchangeOn: boolean;
+  exchangeShowName: boolean;
+  adsTxtFoundAt: string | null;
+  adsTxtCheckedAt: string | null;
+  exchange: SiteExchangeInfo;
 }
 interface Month {
   month: string;
   amount: string;
+  /** The part of amount from outside buyers. */
+  exchange: string;
   currency: string;
   clicks: number;
   impressions: number;
@@ -59,7 +69,7 @@ const STAGE: Record<SiteStage, { tone: 'ok' | 'warn' | 'danger' | 'idle'; text: 
 };
 /** While these last, the page looks for news every 15 seconds. */
 const BUSY: SiteStage[] = ['add_code', 'reviewing', 'removing'];
-const TABS = ['Status', 'Auto ads', 'Traffic', 'Earnings', 'Ad units', 'Blocked ads', 'History'];
+const TABS = ['Status', 'Auto ads', 'Traffic', 'Earnings', 'Outside buyers', 'Ad units', 'Blocked ads', 'History'];
 
 /** What a website is about. Ads that suit it are chosen first; food ads never show on a fashion site. */
 const CATEGORIES = {
@@ -262,13 +272,21 @@ function Earnings({ site }: { site: Site }) {
   }, [accountId, site.id]);
   return (
     <div>
-      <h3 className="mb-1 text-[13px] font-semibold">Earnings (60% of what advertisers pay)</h3>
+      <h3 className="mb-1 text-[13px] font-semibold">Earnings (60% of what Oyklane advertisers pay, 80% of what outside buyers pay)</h3>
       {months && months.length ? (
         <DataTable
-          columns={['Month', 'Earned', 'Impressions', 'Clicks', 'Paid']}
+          columns={['Month', 'Earned', 'From Oyklane ads', 'From outside buyers', 'Impressions', 'Clicks', 'Paid']}
           leftColumns={1}
-          minWidth={420}
-          rows={months.map((m) => [m.month, money(m.amount, m.currency), count(m.impressions), count(m.clicks), m.paid ? 'Paid' : 'Not yet'])}
+          minWidth={620}
+          rows={months.map((m) => [
+            m.month,
+            money(m.amount, m.currency),
+            money((BigInt(m.amount) - BigInt(m.exchange ?? '0')).toString(), m.currency),
+            money(m.exchange ?? '0', m.currency),
+            count(m.impressions),
+            count(m.clicks),
+            m.paid ? 'Paid' : 'Not yet',
+          ])}
         />
       ) : (
         <p className="text-[13px] text-mute">{months ? 'Nothing earned yet.' : 'Loading…'}</p>
@@ -360,6 +378,7 @@ function SiteCard(props: { site: Site; onChanged: () => void }) {
             {tab === 'Auto ads' ? <AutoAdsSettings key={version} siteId={site.id} value={site.autoAds} onSaved={props.onChanged} /> : null}
             {tab === 'Traffic' ? <SiteTraffic siteId={site.id} currency={site.currency} /> : null}
             {tab === 'Earnings' ? <Earnings site={site} /> : null}
+            {tab === 'Outside buyers' ? <SiteExchange site={site} onChanged={props.onChanged} /> : null}
             {tab === 'Ad units' ? (
               <div className="space-y-2">
                 <p className="text-[13px] text-mute">
