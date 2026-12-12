@@ -9,6 +9,8 @@ import { microsToInput, money, shortDate, toMicros } from '@/api/format';
 import { errorText, unwrap } from '@/api/request';
 import type { Asset, BusinessProfile, Connection, SignInChoice } from '@/api/types';
 import { MediaPicker } from '@/components/media-picker';
+import { OnlinePayments, PAYMENT_RETURNS, PayDialog, usePaymentOptions } from '@/components/online-payment';
+import type { PaymentOptions } from '@/components/online-payment';
 import { Banner, Button, Field, PageHeader, RadioOption, Section, Select, Status, TextInput, Toggle } from '@/ui';
 
 function Row(props: { label: string; children: React.ReactNode }) {
@@ -284,8 +286,9 @@ function Managed(props: { connection: Connection; onChanged: () => void }) {
 }
 
 /** Settings ▸ Wallet: prepaid money for managed advertising. */
-function WalletSection() {
-  const { accountId } = useAccount();
+function WalletSection({ payments }: { payments: PaymentOptions | null }) {
+  const { accountId, canEdit } = useAccount();
+  const [adding, setAdding] = useState(false);
   const [wallet, setWallet] = useState<{
     balance: string;
     currency: string;
@@ -301,13 +304,26 @@ function WalletSection() {
   }, [accountId]);
   if (!wallet || (wallet.managed.length === 0 && wallet.entries.length === 0)) return null;
   const WORDS: Record<string, string> = { top_up: 'Money added', spend: 'Ad spend', fee: 'Service fee', adjustment: 'Correction' };
+  const online = Boolean(payments?.available && canEdit);
   return (
-    <Section id="wallet" title="Wallet" hint={`Managed advertising is paid from here: each day's spend plus a ${wallet.feePercent}% service fee.`}>
+    <Section
+      id="wallet"
+      title="Wallet"
+      hint={`Managed advertising is paid from here: each day's spend plus a ${wallet.feePercent}% service fee.`}
+      actions={
+        online ? (
+          <Button variant="primary" onClick={() => setAdding(true)}>
+            Add money
+          </Button>
+        ) : undefined
+      }
+    >
       {wallet.paused ? <Banner tone="danger">Your wallet is empty, so managed ads are paused. They start again as soon as money is added.</Banner> : null}
       <p className="text-[22px] font-semibold tabular-nums">{money(wallet.balance, wallet.currency)}</p>
       <p className="mb-3 text-[12px] text-mute">
-        To add money, send a bank transfer to Oyklane with your account name as the reference and email us the transfer details. It shows here once received,
-        usually within a working day.
+        {online
+          ? 'Add money by card, UPI or net banking through PayU: it shows here as soon as PayU confirms it. You can also send a bank transfer with your account name as the reference and email us the details.'
+          : 'To add money, send a bank transfer to Oyklane with your account name as the reference and email us the transfer details. It shows here once received, usually within a working day.'}
       </p>
       {wallet.entries.length ? (
         <DataTableLite
@@ -318,6 +334,7 @@ function WalletSection() {
           ])}
         />
       ) : null}
+      {adding && payments ? <PayDialog accountId={accountId} options={payments} onClose={() => setAdding(false)} /> : null}
     </Section>
   );
 }
@@ -398,9 +415,10 @@ interface Billing {
 }
 
 /** Oyklane's own network is invoiced monthly, up to a credit limit. Meta and Google bill you directly. */
-function NetworkBilling() {
-  const { accountId } = useAccount();
+function NetworkBilling({ payments }: { payments: PaymentOptions | null }) {
+  const { accountId, canEdit } = useAccount();
   const [billing, setBilling] = useState<Billing | null>(null);
+  const [paying, setPaying] = useState<Billing['invoices'][number] | null>(null);
   useEffect(() => {
     unwrap<Billing>(api.GET('/v1/ad-accounts/{accountId}/billing', { params: { path: { accountId } } }))
       .then(setBilling)
@@ -409,6 +427,9 @@ function NetworkBilling() {
   if (!billing) return null;
   const { creditLimit, used, currency } = billing.network;
   const left = BigInt(creditLimit) - BigInt(used);
+  const online = Boolean(payments?.available && canEdit);
+  // A payment PayU is still confirming: no second "Pay" for that invoice meanwhile.
+  const confirming = new Set((payments?.items ?? []).filter((p) => p.status === 'pending' && p.invoiceId).map((p) => p.invoiceId));
   return (
     <Section id="billing" title="Billing for Oyklane stores" hint="Ads on Oyklane stores are invoiced on the 1st of each month. Meta and Google bill your card with them directly.">
       <div className="grid gap-2 sm:grid-cols-3">
@@ -419,7 +440,11 @@ function NetworkBilling() {
       {billing.invoices.some((i) => i.status === 'open' && new Date(i.dueAt).getTime() < Date.now()) ? (
         <Banner tone="danger">An invoice is overdue, so your ads on Oyklane stores are paused. They start again once it is paid.</Banner>
       ) : left <= BigInt(0) ? (
-        <Banner tone="danger">Your ads on Oyklane stores are paused until the open invoice is paid. Contact Oyklane support to pay or raise the limit.</Banner>
+        <Banner tone="danger">
+          {online
+            ? 'Your ads on Oyklane stores are paused until the open invoice is paid. Pay it below, or contact Oyklane support to raise the limit.'
+            : 'Your ads on Oyklane stores are paused until the open invoice is paid. Contact Oyklane support to pay or raise the limit.'}
+        </Banner>
       ) : null}
       {billing.invoices.length ? (
         <table className="mt-2 w-full text-[13px]">
@@ -429,6 +454,7 @@ function NetworkBilling() {
               <th className="py-1.5 font-medium">Amount</th>
               <th className="py-1.5 font-medium">Due</th>
               <th className="py-1.5 font-medium">Status</th>
+              {online ? <th className="py-1.5" /> : null}
             </tr>
           </thead>
           <tbody>
@@ -446,6 +472,17 @@ function NetworkBilling() {
                     <Status tone="warn">Open</Status>
                   )}
                 </td>
+                {online ? (
+                  <td className="py-1.5 text-right">
+                    {i.status === 'open' && confirming.has(i.id) ? (
+                      <span className="text-[12px] text-mute">Confirming payment…</span>
+                    ) : i.status === 'open' ? (
+                      <Button size="sm" variant="primary" onClick={() => setPaying(i)}>
+                        Pay invoice
+                      </Button>
+                    ) : null}
+                  </td>
+                ) : null}
               </tr>
             ))}
           </tbody>
@@ -453,6 +490,7 @@ function NetworkBilling() {
       ) : (
         <p className="mt-2 text-[13px] text-mute">No invoices yet.</p>
       )}
+      {paying && payments ? <PayDialog accountId={accountId} options={payments} invoice={paying} onClose={() => setPaying(null)} /> : null}
     </Section>
   );
 }
@@ -556,12 +594,18 @@ function BusinessDetails() {
 
 function Returned() {
   const params = useSearchParams();
-  const result = params.get('amazon') ? returns('Amazon')[params.get('amazon')!] : returns('Google')[params.get('google') ?? ''];
+  const result = params.get('payment')
+    ? PAYMENT_RETURNS[params.get('payment')!]
+    : params.get('amazon')
+      ? returns('Amazon')[params.get('amazon')!]
+      : returns('Google')[params.get('google') ?? ''];
   return result ? <Banner tone={result.tone}>{result.text}</Banner> : null;
 }
 
 export default function SettingsPage() {
   const { items, error, checking, check, replace } = useConnections();
+  const { accountId } = useAccount();
+  const payments = usePaymentOptions(accountId);
   return (
     <>
       <PageHeader title="Settings" subtitle="Where your ads can run." />
@@ -580,8 +624,9 @@ export default function SettingsPage() {
         <p className="mt-2 text-[12px] text-mute">Oyklane stores need no connection: Oyklane checks each ad (usually within a working day), then it shows on Oyklane stores that carry ads. Invoiced monthly.</p>
       </Section>
       <BusinessDetails />
-      <WalletSection />
-      <NetworkBilling />
+      <WalletSection payments={payments} />
+      <NetworkBilling payments={payments} />
+      <OnlinePayments options={payments} />
       <ProfitSettings />
       <Notifications />
     </>
