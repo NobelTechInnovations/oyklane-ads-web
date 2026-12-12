@@ -14,6 +14,8 @@ type Action =
   | { type: 'set_budget'; adSetId: string; budget: string }
   | { type: 'pause'; level: 'ad_set' | 'ad'; id: string }
   | { type: 'set_split'; adSetId: string; split: Record<string, number> }
+  /** A target return in millionths of the ratio (400% is "4000000"). */
+  | { type: 'set_bid'; adSetId: string; bidAmount: string }
   | { type: 'open'; href: string };
 
 interface Totals {
@@ -49,6 +51,7 @@ function actionLabel(action: Action | null, currency: string | null) {
   if (!action) return null;
   if (action.type === 'set_budget') return `Apply: budget ${money(action.budget, currency)} a day`;
   if (action.type === 'pause') return action.level === 'ad' ? 'Apply: pause the ad' : 'Apply: pause the ad set';
+  if (action.type === 'set_bid') return `Apply: target return ${Math.round(Number(action.bidAmount) / 10_000)}%`;
   if (action.type === 'set_split')
     return `Apply: ${Object.entries(action.split)
       .map(([k, v]) => `${NETWORKS[k] ?? k} ${v}%`)

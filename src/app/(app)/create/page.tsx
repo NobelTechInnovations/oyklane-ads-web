@@ -9,7 +9,7 @@ import { assetUrl } from '@/api/assets';
 import { api } from '@/api/client';
 import { fromLocalInput, microsToInput, money, shortDate, toLocalInput, toMicros } from '@/api/format';
 import { ApiError, errorText, unwrap } from '@/api/request';
-import type { Ad, AdSet, Asset, AssetIssue, CallToAction, Campaign, Connection, Location, Network, Objective } from '@/api/types';
+import type { Ad, AdSet, Asset, AssetIssue, CallToAction, Campaign, Connection, Location, Network, Objective, PurchaseSource } from '@/api/types';
 import { AdPreview, CTA_LABELS } from '@/components/ad-preview';
 import { AiWriter } from '@/components/ai-writer';
 import { Delivery } from '@/components/delivery';
@@ -81,6 +81,11 @@ interface AdSetForm {
   customAudiences: { networkKey: string; id: string; name: string }[];
   bidStrategy: AdSet['bidStrategy'];
   bidAmount: string;
+  /** Meta's minimum return: where Meta counts purchases (a Pixel, or a catalog's product set). */
+  purchaseKind: PurchaseSource['kind'];
+  pixelId: string;
+  catalogId: string;
+  productSetId: string;
 }
 interface AdForm {
   name: string;
@@ -121,6 +126,10 @@ const NEW_AD_SET: AdSetForm = {
   customAudiences: [],
   bidStrategy: 'auto',
   bidAmount: '',
+  purchaseKind: 'pixel',
+  pixelId: '',
+  catalogId: '',
+  productSetId: '',
 };
 const NEW_AD: AdForm = { name: 'Ad 1', primaryText: '', headlines: [''], description: '', cta: 'shop_now', destinationUrl: '', products: '' };
 const goalName = (objective: Objective) => GOALS.find((g) => g.value === objective)!.title + ' campaign';
@@ -144,7 +153,21 @@ const adSetForm = (s: AdSet): AdSetForm => ({
   customAudiences: s.audience.customAudiences ?? [],
   bidStrategy: s.bidStrategy,
   bidAmount: s.bidStrategy === 'target_roas' ? microsToRoas(s.bidAmount) : microsToInput(s.bidAmount),
+  purchaseKind: s.purchaseSource?.kind ?? 'pixel',
+  pixelId: s.purchaseSource?.kind === 'pixel' ? s.purchaseSource.pixelId : '',
+  catalogId: s.purchaseSource?.kind === 'catalog' ? s.purchaseSource.catalogId : '',
+  productSetId: s.purchaseSource?.kind === 'catalog' ? s.purchaseSource.productSetId : '',
 });
+
+/** A target return on Meta is Meta's minimum return, which needs a purchase source. */
+const metaReturn = (form: AdSetForm) => form.bidStrategy === 'target_roas' && form.networks.includes('meta');
+function purchaseSource(form: AdSetForm): PurchaseSource | null {
+  if (!metaReturn(form)) return null;
+  if (form.purchaseKind === 'pixel') return form.pixelId.trim() ? { kind: 'pixel', pixelId: form.pixelId.trim() } : null;
+  return form.catalogId.trim() && form.productSetId
+    ? { kind: 'catalog', catalogId: form.catalogId.trim(), productSetId: form.productSetId }
+    : null;
+}
 const adForm = (a: Ad): AdForm => ({
   name: a.name,
   primaryText: a.current.primaryText,
@@ -184,7 +207,12 @@ function learningResets(before: AdSetForm, after: AdSetForm, adChanged: boolean,
       f.customAudiences.map((a) => a.id).sort(),
     ]);
   if (audience(before) !== audience(after)) out.push('the audience changes');
-  if (before.bidStrategy !== after.bidStrategy || before.bidAmount !== after.bidAmount) out.push('the bid changes');
+  if (
+    before.bidStrategy !== after.bidStrategy ||
+    before.bidAmount !== after.bidAmount ||
+    JSON.stringify(purchaseSource(before)) !== JSON.stringify(purchaseSource(after))
+  )
+    out.push('the bid changes');
   if (adChanged) out.push('the ad changes');
   return out;
 }
@@ -378,6 +406,7 @@ function CreateFlow() {
         },
         bidStrategy: adSet.bidStrategy,
         bidAmount,
+        purchaseSource: purchaseSource(adSet),
         networks: adSet.networks.map((key) => ({
           key,
           budgetPercent: adSet.split && adSet.networks.length > 1 ? (adSet.split[key] ?? 0) : null,
@@ -653,7 +682,7 @@ function CreateFlow() {
                     htmlFor="bid-amount"
                     hint={
                       adSet.bidStrategy === 'target_roas'
-                        ? 'For example 400: every 1 spent should bring 4 in sales. Google and Oyklane stores bid for it; Meta bids automatically.'
+                        ? 'For example 400: every 1 spent should bring 4 in sales. On Meta this is a minimum: Meta only buys sales it expects to bring at least this. Google and Oyklane stores bid for it.'
                         : 'In your account currency.'
                     }
                   >
@@ -661,6 +690,7 @@ function CreateFlow() {
                   </Field>
                 ) : null}
                 </div>
+                {metaReturn(adSet) ? <MetaPurchaseSource form={adSet} objective={campaign.objective} onChange={editing} /> : null}
               </Section>
             </>
           ) : null}
@@ -1101,5 +1131,124 @@ function MetaAudiences(props: {
         ))}
       </div>
     </Section>
+  );
+}
+
+/** Meta's minimum return: the Pixel that counts website purchases, or a catalog's product set. */
+function MetaPurchaseSource(props: { form: AdSetForm; objective: Objective; onChange: (patch: Partial<AdSetForm>) => void }) {
+  const { accountId } = useAccount();
+  const { form, onChange } = props;
+  const [pixels, setPixels] = useState<{ id: string; name: string; events: { name: string; count: number }[] }[] | null>(null);
+  const [sets, setSets] = useState<{ id: string; name: string; productCount: number | null }[] | null>(null);
+  const [setsFor, setSetsFor] = useState('');
+  const [loadingSets, setLoadingSets] = useState(false);
+  const [setsError, setSetsError] = useState('');
+  useEffect(() => {
+    unwrap<{ items: { id: string; name: string; events: { name: string; count: number }[] }[] }>(
+      api.GET('/v1/ad-accounts/{accountId}/events', { params: { path: { accountId }, query: { networkKey: 'meta', refresh: 'false' } } }),
+    )
+      .then((r) => setPixels(r.items))
+      .catch(() => setPixels([]));
+  }, [accountId]);
+
+  const loadSets = async () => {
+    const catalogId = form.catalogId.trim();
+    if (!/^\d+$/.test(catalogId)) return setSetsError('Enter the catalog ID (numbers only).');
+    setLoadingSets(true);
+    setSetsError('');
+    try {
+      const r = await unwrap<{ items: { id: string; name: string; productCount: number | null }[] }>(
+        api.GET('/v1/ad-accounts/{accountId}/catalogs/{catalogId}/product-sets', {
+          params: { path: { accountId, catalogId }, query: { networkKey: 'meta', refresh: 'false' } },
+        }),
+      );
+      setSets(r.items);
+      setSetsFor(catalogId);
+      if (r.items.length && !r.items.some((p) => p.id === form.productSetId)) onChange({ productSetId: r.items[0]!.id });
+    } catch (caught) {
+      setSets(null);
+      setSetsError(errorText(caught));
+    } finally {
+      setLoadingSets(false);
+    }
+  };
+
+  if (props.objective !== 'sales') {
+    return (
+      <Banner tone="danger">
+        Meta bids for a minimum return only in sales campaigns. Choose another bid strategy, or turn Meta off for this ad set.
+      </Banner>
+    );
+  }
+  const purchases = (p: { events: { name: string; count: number }[] }) =>
+    p.events.filter((e) => e.name.toLowerCase() === 'purchase').reduce((sum, e) => sum + e.count, 0);
+  return (
+    <div className="mt-1 border-t border-line pt-3">
+      <Field label="Meta counts purchases from" hint="Meta sets this when the ad set is first published. To change it later, make a new ad set.">
+        <div className="grid gap-2 sm:grid-cols-2">
+          <RadioOption
+            name="purchase-kind"
+            value="pixel"
+            title="Website purchases (Meta Pixel)"
+            hint="Your ad's own images and text"
+            checked={form.purchaseKind === 'pixel'}
+            onChange={() => onChange({ purchaseKind: 'pixel' })}
+          />
+          <RadioOption
+            name="purchase-kind"
+            value="catalog"
+            title="Catalog products"
+            hint="Products from your Meta catalog, each with its photo, name and price"
+            checked={form.purchaseKind === 'catalog'}
+            onChange={() => onChange({ purchaseKind: 'catalog' })}
+          />
+        </div>
+      </Field>
+      {form.purchaseKind === 'pixel' ? (
+        pixels && pixels.length ? (
+          <Field label="Meta Pixel" htmlFor="pixel" hint="Purchases in the last 7 days. Meta needs purchases with their value to bid for a return.">
+            <Select id="pixel" value={form.pixelId} onChange={(e) => onChange({ pixelId: e.target.value })}>
+              <option value="">Choose a Pixel</option>
+              {pixels.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name} · {purchases(p)} purchases
+                </option>
+              ))}
+            </Select>
+          </Field>
+        ) : (
+          <Field label="Meta Pixel ID" htmlFor="pixel" hint={pixels ? 'No Pixels found on your Meta ad account. Enter its ID from Meta Events Manager.' : 'Loading your Pixels…'}>
+            <TextInput id="pixel" inputMode="numeric" value={form.pixelId} onChange={(e) => onChange({ pixelId: e.target.value })} />
+          </Field>
+        )
+      ) : (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Catalog ID" htmlFor="catalog" hint="From Meta Commerce Manager. Share the catalog with Oyklane's business first.">
+            <div className="flex gap-2">
+              <TextInput id="catalog" inputMode="numeric" value={form.catalogId} onChange={(e) => onChange({ catalogId: e.target.value, productSetId: '' })} />
+              <Button type="button" onClick={loadSets} disabled={loadingSets}>
+                {loadingSets ? 'Loading…' : 'Show product sets'}
+              </Button>
+            </div>
+            {setsError ? <p className="mt-1 text-[12px] text-danger">{setsError}</p> : null}
+          </Field>
+          <Field label="Product set" htmlFor="product-set" hint="Meta shows products from this set.">
+            {sets && setsFor === form.catalogId.trim() ? (
+              <Select id="product-set" value={form.productSetId} onChange={(e) => onChange({ productSetId: e.target.value })}>
+                {sets.length ? null : <option value="">No product sets in this catalog</option>}
+                {sets.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                    {p.productCount !== null ? ` · ${p.productCount} products` : ''}
+                  </option>
+                ))}
+              </Select>
+            ) : (
+              <TextInput id="product-set" inputMode="numeric" placeholder="Show product sets, or enter the ID" value={form.productSetId} onChange={(e) => onChange({ productSetId: e.target.value })} />
+            )}
+          </Field>
+        </div>
+      )}
+    </div>
   );
 }

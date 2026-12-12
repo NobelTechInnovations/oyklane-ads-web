@@ -672,6 +672,17 @@ export interface paths {
                             key: string;
                             budgetPercent: number | null;
                         }[];
+                        /** @default null */
+                        purchaseSource?: ({
+                            /** @enum {string} */
+                            kind: "pixel";
+                            pixelId: string;
+                        } | {
+                            /** @enum {string} */
+                            kind: "catalog";
+                            catalogId: string;
+                            productSetId: string;
+                        }) | null;
                         /** Format: uuid */
                         campaignId: string;
                         /**
@@ -779,6 +790,16 @@ export interface paths {
                             key: string;
                             budgetPercent: number | null;
                         }[];
+                        purchaseSource?: ({
+                            /** @enum {string} */
+                            kind: "pixel";
+                            pixelId: string;
+                        } | {
+                            /** @enum {string} */
+                            kind: "catalog";
+                            catalogId: string;
+                            productSetId: string;
+                        }) | null;
                         /** @enum {string} */
                         status?: "draft" | "active" | "paused" | "archived";
                     };
@@ -1403,6 +1424,46 @@ export interface paths {
                 header?: never;
                 path: {
                     accountId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ad-accounts/{accountId}/catalogs/{catalogId}/product-sets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A catalog's product sets, for catalog ads that bid for a return (Meta) */
+        get: {
+            parameters: {
+                query: {
+                    networkKey: string;
+                    refresh?: "true" | "false";
+                };
+                header?: never;
+                path: {
+                    accountId: string;
+                    catalogId: string;
                 };
                 cookie?: never;
             };
@@ -5596,6 +5657,110 @@ export interface paths {
                 };
             };
         };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/staff/email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Where emails are sent from (owners). The key is never returned. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        /** Choose the email provider and sender (owners) */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        mode: "server" | "zeptomail" | "off";
+                        fromName: string;
+                        fromAddress: string;
+                        key?: string;
+                        removeKey?: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/staff/email/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send a test email with the saved settings (owners) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: email */
+                        to: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;

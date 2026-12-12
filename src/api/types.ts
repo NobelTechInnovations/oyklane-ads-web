@@ -49,6 +49,11 @@ export interface Audience {
   customAudiences?: { networkKey: string; id: string; name: string }[];
 }
 
+/** A Meta Pixel (website purchases) or a catalog product set (catalog ads). */
+export type PurchaseSource =
+  | { kind: 'pixel'; pixelId: string }
+  | { kind: 'catalog'; catalogId: string; productSetId: string };
+
 export interface AdSet {
   id: string;
   campaignId: string;
@@ -63,6 +68,8 @@ export interface AdSet {
   bidStrategy: 'auto' | 'cpc_cap' | 'cpm' | 'target_cpa' | 'target_roas';
   bidAmount: string | null;
   networks: { key: string; budgetPercent: number | null }[];
+  /** For a target return on Meta (its minimum return): where Meta counts purchases. */
+  purchaseSource?: PurchaseSource | null;
   /** On an automatic split: the shares the budget allocator set (null: even). */
   autoSplit?: Record<string, number> | null;
   effective: Effective;
