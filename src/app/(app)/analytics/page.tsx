@@ -6,11 +6,12 @@ import { api } from '@/api/client';
 import { count, dayString, money, percent } from '@/api/format';
 import { errorText, unwrap } from '@/api/request';
 import type { BreakdownRow, Connection } from '@/api/types';
-import { NetworkGate } from '@/components/network-gate';
+import { NETWORK_KEYS, NetworkGate } from '@/components/network-gate';
 import { AskData } from '@/components/ask-data';
 import { NetworkPlacements } from '@/components/network-placements';
 import { VerifiedSales } from '@/components/verified-sales';
 import { Banner, Button, DataTable, PageHeader, Select, Tabs } from '@/ui';
+import { useUrlState } from '@/ui/url-state';
 
 const DIMENSIONS = { age: 'Age', gender: 'Gender', country: 'Country', region: 'Region', placement: 'Placement', device: 'Device' } as const;
 type Dimension = keyof typeof DIMENSIONS;
@@ -79,10 +80,10 @@ function Breakdown({ connection, dimension, range }: { connection: Connection; d
 }
 
 export default function AnalyticsPage() {
-  const [networkKey, setNetworkKey] = useState('meta');
-  const [dimension, setDimension] = useState<Dimension>('age');
-  const [range, setRange] = useState<keyof typeof RANGES>('30');
-  const [view, setView] = useState<View>('Audience');
+  const [networkKey, setNetworkKey] = useUrlState<string>('network', 'meta', NETWORK_KEYS);
+  const [dimension, setDimension] = useUrlState<Dimension>('by', 'age', Object.keys(DIMENSIONS) as Dimension[]);
+  const [range, setRange] = useUrlState<keyof typeof RANGES>('days', '30', Object.keys(RANGES) as (keyof typeof RANGES)[]);
+  const [view, setView] = useUrlState<View>('view', 'Audience', VIEWS);
   const labels = Object.values(DIMENSIONS);
   return (
     <>

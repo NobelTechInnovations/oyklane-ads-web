@@ -29,6 +29,47 @@ interface Traffic {
     reach: number;
     earned: string;
   };
+  /** Requests left without an ad, by their main reason. */
+  empty?: { reason: string; requests: number }[];
+}
+
+/** Why a place stayed empty, in the owner's words. */
+const EMPTY: Record<string, string> = {
+  no_ads: 'No advertiser is running an ad for your visitors’ country and your website’s currency',
+  own: 'The ads running were your own, and your own ads never show on your own website',
+  blocked: 'You blocked the ads that were running (Blocked ads)',
+  category: 'The ads running do not suit what your website is about',
+  frequency: 'The visitor had already seen these ads enough times that day',
+  same_page: 'The advertiser was already shown on the same page',
+  below_floor: 'Advertisers offered less than your lowest price',
+  budget: 'Advertisers had spent their budget for the day',
+  credit: 'Advertisers had used up their credit',
+  excluded: 'Advertisers chose not to show on your website',
+  quality: 'Advertisers kept their budget for other places',
+};
+const emptyText = (reason: string) => EMPTY[reason] ?? 'No ad was chosen';
+
+/** Shown while a live website's places have asked for ads this week and none had one to show. */
+export function NoAdsYet(props: { siteId: string }) {
+  const { accountId } = useAccount();
+  const [traffic, setTraffic] = useState<Traffic | null>(null);
+  useEffect(() => {
+    unwrap<Traffic>(
+      api.GET('/v1/ad-accounts/{accountId}/publisher/sites/{siteId}/traffic', {
+        params: { path: { accountId, siteId: props.siteId }, query: { days: 7 } },
+      }),
+    )
+      .then(setTraffic)
+      .catch(() => setTraffic(null));
+  }, [accountId, props.siteId]);
+  const main = traffic?.empty?.[0];
+  if (!traffic || !main || traffic.totals.filled > 0) return null;
+  return (
+    <Banner tone="info">
+      Your code works, but no ad has shown in the last 7 days. Your pages asked for one {count(traffic.totals.requests)}{' '}
+      {traffic.totals.requests === 1 ? 'time' : 'times'}. Main reason: {emptyText(main.reason)}.
+    </Banner>
+  );
 }
 
 const DEVICES: Record<string, string> = { desktop: 'Computers', mobile: 'Phones', tablet: 'Tablets', unknown: 'Unknown' };
@@ -101,6 +142,22 @@ export function SiteTraffic(props: { siteId: string; currency: string }) {
               <p className="text-[13px] text-mute">No auto ads shown in this period.</p>
             )}
           </div>
+          {traffic.empty?.length ? (
+            <div>
+              <h3 className="mb-1 text-[13px] font-semibold">Why places stayed empty</h3>
+              <DataTable
+                columns={['Main reason', 'Times', 'Share of requests']}
+                minWidth={520}
+                rows={traffic.empty.map((e) => [
+                  <span key="r" className="whitespace-normal">
+                    {emptyText(e.reason)}
+                  </span>,
+                  count(e.requests),
+                  seenShare(e.requests, traffic.totals.requests),
+                ])}
+              />
+            </div>
+          ) : null}
           <div>
             <h3 className="mb-1 text-[13px] font-semibold">By day</h3>
             {traffic.byDay.length ? (

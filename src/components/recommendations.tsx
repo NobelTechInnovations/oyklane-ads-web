@@ -7,6 +7,7 @@ import { api } from '@/api/client';
 import { count, money } from '@/api/format';
 import { errorText, unwrap } from '@/api/request';
 import { Banner, Button, Section, Tabs } from '@/ui';
+import { useUrlState } from '@/ui/url-state';
 import { BasisLine, EarlySignal } from './knowledge-basis';
 import type { KnowledgeRef } from './knowledge-basis';
 
@@ -74,7 +75,7 @@ function Outcome({ outcome, currency }: { outcome: NonNullable<Recommendation['o
 /** Home: what to change, found from the account's own numbers, with one-click apply. */
 export function RecommendationsPanel(props: { currency: string | null }) {
   const { accountId, canEdit } = useAccount();
-  const [tab, setTab] = useState('To do');
+  const [tab, setTab] = useUrlState<string>('recommendations', 'To do', ['To do', 'Done']);
   const [items, setItems] = useState<Recommendation[] | null>(null);
   const [aiOn, setAiOn] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);

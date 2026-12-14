@@ -12,8 +12,9 @@ import type { AutoAds, SiteReview, SiteStage } from '@/components/site-process';
 import { SiteBlocks } from '@/components/site-blocks';
 import { SiteExchange } from '@/components/site-exchange';
 import type { SiteExchangeInfo } from '@/components/site-exchange';
-import { SiteTraffic } from '@/components/site-traffic';
+import { NoAdsYet, SiteTraffic } from '@/components/site-traffic';
 import { Banner, Button, DataTable, Field, PageHeader, Section, Select, Status, Tabs, TextInput } from '@/ui';
+import { useUrlState } from '@/ui/url-state';
 
 interface Site {
   id: string;
@@ -31,7 +32,7 @@ interface Site {
   review: SiteReview | null;
   reviewedAt: string | null;
   approvedAt: string | null;
-  /** Share of page views that get ads while ads start (0.1 → 1). */
+  /** Share of page views that get ads while ads start (0.5 → 1). */
   rampShare: number;
   decidedBy: 'system' | 'staff' | null;
   autoAds: AutoAds;
@@ -155,6 +156,10 @@ function StatusPanel(props: { site: Site; version: string; onChanged: () => void
       setBusy(false);
     }
   };
+  const suggested =
+    site.review?.suggestedCategory && site.review.suggestedCategory !== site.category && site.category !== 'other'
+      ? site.review.suggestedCategory
+      : null;
   const reviewAgain = canEdit ? (
     <div className="flex flex-wrap items-center gap-3">
       <Button variant="primary" size="sm" disabled={busy} onClick={() => void run('review')}>
@@ -197,7 +202,7 @@ function StatusPanel(props: { site: Site; version: string; onChanged: () => void
           <Banner tone="info">Not yet: {site.reviewReason ?? 'see the checks below.'}</Banner>
           {site.review ? <ReviewChecks review={site.review} /> : null}
           {reviewAgain}
-          <p className="text-[12px] text-mute">Oyklane also looks again on its own every 7 days.</p>
+          <p className="text-[12px] text-mute">Oyklane also looks again on its own: every day for the first two weeks, then every week.</p>
         </>
       ) : null}
       {site.stage === 'refused' ? (
@@ -209,14 +214,21 @@ function StatusPanel(props: { site: Site; version: string; onChanged: () => void
       ) : null}
       {site.stage === 'starting' ? (
         <Banner tone="ok">
-          Approved. Ads now show on {Math.round(site.rampShare * 100)}% of page views. The share goes up each day while
-          visits look clean: 10%, 35%, 70%, then all.
+          Approved. Ads now show on {Math.round(site.rampShare * 100)}% of page views, and on all of them within 6 hours
+          if visits look clean.
         </Banner>
       ) : null}
       {site.stage === 'showing' ? (
         <p>
           Ads show on your pages. Every day, invalid clicks, click rates and robot visits are checked; if something looks
-          wrong, ads pause and start again step by step once visits look clean.
+          wrong, ads pause and start again once visits look clean.
+        </p>
+      ) : null}
+      {site.stage === 'starting' || site.stage === 'showing' ? <NoAdsYet siteId={site.id} /> : null}
+      {suggested ? (
+        <p>
+          Your pages look like <b>{categoryName(suggested)}</b>, but this website is set to <b>{categoryName(site.category)}</b>. Ads are
+          chosen to suit what it is about, so change it below if that is wrong.
         </p>
       ) : null}
       {site.stage === 'paused' ? (
@@ -224,7 +236,7 @@ function StatusPanel(props: { site: Site; version: string; onChanged: () => void
           {site.decidedBy === 'staff' ? 'Paused by Oyklane' : 'Paused'}: {site.reviewReason ?? 'see the history.'}
           {site.decidedBy === 'staff'
             ? ''
-            : ' Ads stay off for at least 7 days, then start again step by step if visits look clean.'}
+            : ' Ads stay off for at least 7 days, then start again if visits look clean.'}
         </Banner>
       ) : null}
       {site.stage === 'removing' ? <p>Removing this website. Ads have stopped; earnings and history are kept.</p> : null}
@@ -299,7 +311,7 @@ function Earnings({ site }: { site: Site }) {
 function SiteCard(props: { site: Site; onChanged: () => void }) {
   const { accountId, canEdit } = useAccount();
   const { site } = props;
-  const [tab, setTab] = useState(TABS[0]!);
+  const [tab, setTab] = useUrlState<string>(`tab-${site.siteKey}`, TABS[0]!, TABS);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [editing, setEditing] = useState(false);
@@ -466,7 +478,7 @@ export default function EarnPage() {
       {canEdit ? (
         <Section
           title="Add a website"
-          hint="Then put one line of code in its <head>. Oyklane finds the code, reviews the site automatically, starts ads step by step and places them in the empty spaces of your pages."
+          hint="Then put one line of code in its <head>. Oyklane finds the code, reviews the site automatically, starts ads the same day and places them in the empty spaces of your pages."
         >
           <form onSubmit={add} className="grid max-w-3xl gap-3 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-end">
             <Field label="Name" htmlFor="site-name">

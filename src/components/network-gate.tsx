@@ -6,6 +6,9 @@ import { useConnections } from '@/api/connections';
 import type { Connection } from '@/api/types';
 import { Banner, Select } from '@/ui';
 
+/** The networks a seller can connect, as the page address names them. */
+export const NETWORK_KEYS = ['meta', 'google', 'amazon'];
+
 /** Pages that read the seller's own network account: choose the network, or say how to connect one. */
 export function NetworkGate(props: {
   networkKey: string;

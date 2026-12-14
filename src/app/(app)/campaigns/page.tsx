@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { useAccount } from '@/api/account';
 import { api } from '@/api/client';
@@ -10,10 +11,12 @@ import { errorText, unwrap } from '@/api/request';
 import type { Ad, AdSet, Campaign, ConfiguredStatus, ImportedItem, InsightNumbers, Insights, Page } from '@/api/types';
 import { Delivery } from '@/components/delivery';
 import { Banner, Button, Chip, DataTable, Field, Modal, PageHeader, Select, Status, Tabs, TextInput, Toggle } from '@/ui';
+import { useUrlState, writeUrl } from '@/ui/url-state';
 
 type Level = 'Campaigns' | 'Ad sets' | 'Ads';
 type Row = Campaign | AdSet | Ad;
 const LEVELS: Level[] = ['Campaigns', 'Ad sets', 'Ads'];
+const PARENTS = ['campaign', 'adSet', 'theirCampaign', 'theirAdSet'] as const;
 const METRICS = ['Impressions', 'Clicks', 'CTR', 'CPC', 'Purchases', 'ROAS', 'Spent'];
 const INSIGHT_LEVEL = { Campaigns: 'campaign', 'Ad sets': 'ad_set', Ads: 'ad' } as const;
 const RANGES = { '1': 'Today', '7': 'Last 7 days', '30': 'Last 30 days', '90': 'Last 90 days' } as const;
@@ -134,12 +137,49 @@ function BudgetModal(props: { item: ImportedItem; currency: string | null; onClo
 export default function CampaignsPage() {
   const { accountId, canEdit } = useAccount();
   const { items: connections } = useConnections();
-  const [level, setLevel] = useState<Level>('Campaigns');
+  const [level, setLevel] = useUrlState<Level>('level', 'Campaigns', LEVELS);
   const [campaign, setCampaign] = useState<Campaign | null>(null);
   const [adSet, setAdSet] = useState<AdSet | null>(null);
   // Drilling into something made in the network.
   const [importedCampaign, setImportedCampaign] = useState<ImportedItem | null>(null);
   const [importedAdSet, setImportedAdSet] = useState<ImportedItem | null>(null);
+  // The campaign or ad set opened is in the address too: after a refresh it is read again first.
+  const params = useSearchParams();
+  const [opened] = useState(() => PARENTS.map((name) => params.get(name)));
+  const [restoring, setRestoring] = useState(() => opened.some(Boolean));
+  useEffect(() => {
+    const [ours, ourSet, theirs, theirSet] = opened;
+    if (!opened.some(Boolean)) return;
+    const one = <T,>(path: string, id: string | null | undefined) =>
+      id ? unwrap<T>(api.GET(path as never, { params: { path: { accountId, id } } } as never)).catch(() => null) : null;
+    const item = (kind: 'campaign' | 'ad_set', id: string | null | undefined) =>
+      id
+        ? unwrap<{ items: ImportedItem[] }>(api.GET('/v1/ad-accounts/{accountId}/imported', { params: { path: { accountId }, query: { kind } } }))
+            .then((r) => r.items.find((i) => i.externalId === id) ?? null)
+            .catch(() => null)
+        : null;
+    void Promise.all([
+      one<Campaign>('/v1/ad-accounts/{accountId}/campaigns/{id}', ours),
+      one<AdSet>('/v1/ad-accounts/{accountId}/ad-sets/{id}', ourSet),
+      item('campaign', theirs),
+      item('ad_set', theirSet),
+    ]).then(([a, b, c, d]) => {
+      setCampaign(a);
+      setAdSet(b);
+      setImportedCampaign(c);
+      setImportedAdSet(d);
+      setRestoring(false);
+    });
+  }, [accountId, opened]);
+  useEffect(() => {
+    if (restoring) return;
+    writeUrl({
+      campaign: campaign?.id ?? null,
+      adSet: adSet?.id ?? null,
+      theirCampaign: importedCampaign?.externalId ?? null,
+      theirAdSet: importedAdSet?.externalId ?? null,
+    });
+  }, [restoring, campaign, adSet, importedCampaign, importedAdSet]);
   // Rows remember the tab they were loaded for, so a tab switch never shows them under other columns.
   const [loaded, setLoaded] = useState<{ level: Level; rows: Row[] }>({ level: 'Campaigns', rows: [] });
   const [imported, setImported] = useState<{ level: Level; rows: ImportedItem[] }>({ level: 'Campaigns', rows: [] });
@@ -152,8 +192,8 @@ export default function CampaignsPage() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [search, setSearch] = useState('');
-  const [show, setShow] = useState<'all' | 'active' | 'off' | 'draft'>('all');
-  const [range, setRange] = useState<keyof typeof RANGES>('7');
+  const [show, setShow] = useUrlState<'all' | 'active' | 'off' | 'draft'>('show', 'all', ['all', 'active', 'off', 'draft']);
+  const [range, setRange] = useUrlState<keyof typeof RANGES>('days', '7', Object.keys(RANGES) as (keyof typeof RANGES)[]);
   const [insights, setInsights] = useState<Insights | null>(null);
   const [budgetFor, setBudgetFor] = useState<ImportedItem | null>(null);
   const importing = (connections ?? []).filter((c) => c.ready && c.via !== 'built_in');
@@ -212,8 +252,8 @@ export default function CampaignsPage() {
     [accountId, level, campaign, adSet, importedCampaign, importedAdSet],
   );
   useEffect(() => {
-    void load(null);
-  }, [load]);
+    if (!restoring) void load(null);
+  }, [load, restoring]);
 
   // While something is being sent or reviewed, look again every few seconds.
   const waiting = rows.some((r) => r.effective.state === 'publishing' || r.effective.state === 'in_review');

@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { useAccount } from '@/api/account';
 import { api } from '@/api/client';
@@ -10,6 +11,7 @@ import { errorText, unwrap } from '@/api/request';
 import type { Ad, Channel, Page, PixelEvents, Segments, TrackedEventRow, TrackedSite, TrackingSummary } from '@/api/types';
 import { ServerEvents } from '@/components/server-events';
 import { Banner, Button, DataTable, Field, PageHeader, Section, Select, Stat, Status, Tabs, TextInput, Toggle } from '@/ui';
+import { useUrlState, writeUrl } from '@/ui/url-state';
 
 const TABS = ['Overview', 'Install', 'Server events', 'Audiences', 'Send to networks'] as const;
 type Tab = (typeof TABS)[number];
@@ -350,9 +352,15 @@ function SendToNetworks({ site, onSaved }: { site: TrackedSite; onSaved: (s: Tra
 export default function TrackingPage() {
   const { accountId } = useAccount();
   const [sites, setSites] = useState<TrackedSite[] | null>(null);
-  const [siteId, setSiteId] = useState('');
-  const [tab, setTab] = useState<Tab>('Overview');
-  const [days, setDays] = useState<keyof typeof RANGES>('30');
+  const opened = useSearchParams().get('site');
+  const [chosen, setChosen] = useState('');
+  const siteId = chosen || (sites?.find((s) => s.id === opened) ?? sites?.[0])?.id || '';
+  const setSiteId = (id: string) => {
+    setChosen(id);
+    writeUrl({ site: id });
+  };
+  const [tab, setTab] = useUrlState<Tab>('tab', 'Overview', TABS);
+  const [days, setDays] = useUrlState<keyof typeof RANGES>('days', '30', Object.keys(RANGES) as (keyof typeof RANGES)[]);
   const [adding, setAdding] = useState(false);
   const [currency, setCurrency] = useState<string | null>(null);
 
@@ -360,7 +368,6 @@ export default function TrackingPage() {
     unwrap<{ items: TrackedSite[] }>(api.GET('/v1/ad-accounts/{accountId}/tracking/sites', { params: { path: { accountId } } }))
       .then((r) => {
         setSites(r.items);
-        if (r.items[0]) setSiteId((id) => id || r.items[0]!.id);
       })
       .catch(() => setSites([]));
     // The account's currency, as the reports show it.

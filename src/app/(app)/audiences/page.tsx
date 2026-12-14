@@ -5,8 +5,9 @@ import { useAccount } from '@/api/account';
 import { api } from '@/api/client';
 import { errorText, unwrap } from '@/api/request';
 import type { AudienceRow, Connection, TrackedSite } from '@/api/types';
-import { NetworkGate } from '@/components/network-gate';
+import { NETWORK_KEYS, NetworkGate } from '@/components/network-gate';
 import { Banner, Button, DataTable, Field, PageHeader, Section, Select, TextInput } from '@/ui';
+import { useUrlState } from '@/ui/url-state';
 
 const SEGMENTS = {
   purchasers_180d: 'Buyers (180 days)',
@@ -140,7 +141,7 @@ function Audiences({ connection }: { connection: Connection }) {
 }
 
 export default function AudiencesPage() {
-  const [networkKey, setNetworkKey] = useState('meta');
+  const [networkKey, setNetworkKey] = useUrlState<string>('network', 'meta', NETWORK_KEYS);
   return (
     <>
       <PageHeader title="Audiences" subtitle="The audiences saved in your ad account." />

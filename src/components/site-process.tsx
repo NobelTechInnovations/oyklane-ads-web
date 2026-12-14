@@ -31,6 +31,8 @@ export interface SiteReview {
   pagesRead: number;
   words: number;
   ai: { summary: string } | null;
+  /** What the site's own pages say it is about, when that is clear. */
+  suggestedCategory?: string | null;
 }
 export interface SiteJob {
   id: string;
@@ -103,7 +105,7 @@ export function jobText(job: SiteJob): string {
       return r.found ? (r.already ? 'The code was already found.' : `Code found on ${text(r.url)}`) : notFound(r);
     case 'review': {
       const action = text(r.action);
-      if (action === 'approved') return `Approved (score ${Number(r.score)} of 100). Ads start step by step.`;
+      if (action === 'approved') return `Approved (score ${Number(r.score)} of 100). Ads have started.`;
       if (action === 'refused') return `Refused: ${first(r.reasons)}`;
       if (action === 'not_yet') return `Not yet: ${first(r.reasons)}`;
       return `Reviewed (score ${Number(r.score)} of 100).`;
@@ -136,7 +138,7 @@ function notFound(r: Record<string, unknown>) {
 
 /** The four steps every website goes through, with where this one is. */
 export function StageSteps({ stage }: { stage: SiteStage }) {
-  const steps = ['Add the code', 'Automatic review', 'Ads start step by step', 'Showing ads'];
+  const steps = ['Add the code', 'Automatic review', 'Ads start', 'Showing ads'];
   const at: Record<SiteStage, number> = {
     add_code: 0,
     reviewing: 1,

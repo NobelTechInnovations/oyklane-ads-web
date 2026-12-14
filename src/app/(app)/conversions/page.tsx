@@ -7,6 +7,7 @@ import { api } from '@/api/client';
 import { count, microsToInput, money, shortDate, toMicros } from '@/api/format';
 import { errorText, unwrap } from '@/api/request';
 import { Banner, Button, DataTable, Field, Modal, PageHeader, Section, Select, TextInput, Toggle } from '@/ui';
+import { useUrlState } from '@/ui/url-state';
 
 type Category = 'purchase' | 'lead' | 'sign_up' | 'add_to_cart' | 'begin_checkout' | 'contact' | 'subscribe' | 'page_view' | 'other';
 
@@ -183,7 +184,7 @@ function ActionForm(props: { initial: Action; onClose: () => void; onSaved: () =
 export default function ConversionsPage() {
   const { accountId, canEdit } = useAccount();
   const currency = useCurrency();
-  const [days, setDays] = useState<keyof typeof RANGES>('30');
+  const [days, setDays] = useUrlState<keyof typeof RANGES>('days', '30', Object.keys(RANGES) as (keyof typeof RANGES)[]);
   const [rows, setRows] = useState<Row[] | null>(null);
   const [archived, setArchived] = useState<Action[]>([]);
   const [editing, setEditing] = useState<Action | null>(null);

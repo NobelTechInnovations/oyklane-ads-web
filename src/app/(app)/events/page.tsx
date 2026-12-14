@@ -7,8 +7,9 @@ import { api } from '@/api/client';
 import { shortDate } from '@/api/format';
 import { errorText, unwrap } from '@/api/request';
 import type { Connection, PixelEvents, TrackingSummary } from '@/api/types';
-import { NetworkGate } from '@/components/network-gate';
+import { NETWORK_KEYS, NetworkGate } from '@/components/network-gate';
 import { Banner, Button, DataTable, PageHeader, Section, Status } from '@/ui';
+import { useUrlState } from '@/ui/url-state';
 
 const DAY_MS = 86_400_000;
 
@@ -101,7 +102,7 @@ function OyklaneEvents() {
 }
 
 export default function EventsPage() {
-  const [networkKey, setNetworkKey] = useState('meta');
+  const [networkKey, setNetworkKey] = useUrlState<string>('network', 'meta', NETWORK_KEYS);
   return (
     <>
       <PageHeader title="Network events" subtitle="What Oyklane, your Meta Pixel and your Google conversions have received, as each counts them." />
