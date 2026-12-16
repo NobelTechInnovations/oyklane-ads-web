@@ -10,7 +10,7 @@ export default function SignUpPage() {
   return (
     <AuthForm
       title="Create your account"
-      intro="Run one ad on Instagram, Facebook, Google and Oyklane stores."
+      intro="Run one ad on Instagram, Facebook, Google, Oyklane stores and Oykloom."
       fields={[
         { name: 'name', label: 'Your name', autoComplete: 'name' },
         { name: 'organisationName', label: 'Business name', autoComplete: 'organization' },

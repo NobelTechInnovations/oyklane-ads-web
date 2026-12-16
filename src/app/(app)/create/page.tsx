@@ -571,7 +571,7 @@ function CreateFlow() {
                     onChange={(split) => editing({ split })}
                   />
                 ) : null}
-                <p className="mt-1 text-[12px] text-mute">Your ad shows on Oyklane stores that carry ads: as sponsored products, in search and on banners.</p>
+                <p className="mt-1 text-[12px] text-mute">Your ad shows across the Oyklane network: Oyklane stores, the Oykloom marketplace and partner websites, as sponsored products, in search and on banners.</p>
               </Section>
 
               {adSet.networks.includes('amazon') ? (

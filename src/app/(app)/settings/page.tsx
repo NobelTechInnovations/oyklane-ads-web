@@ -431,19 +431,19 @@ function NetworkBilling({ payments }: { payments: PaymentOptions | null }) {
   // A payment PayU is still confirming: no second "Pay" for that invoice meanwhile.
   const confirming = new Set((payments?.items ?? []).filter((p) => p.status === 'pending' && p.invoiceId).map((p) => p.invoiceId));
   return (
-    <Section id="billing" title="Billing for Oyklane stores" hint="Ads on Oyklane stores are invoiced on the 1st of each month. Meta and Google bill your card with them directly.">
+    <Section id="billing" title="Billing for the Oyklane network" hint="Ads on the Oyklane network are invoiced on the 1st of each month. Meta and Google bill your card with them directly.">
       <div className="grid gap-2 sm:grid-cols-3">
         <Row label="Credit limit">{money(creditLimit, currency)}</Row>
         <Row label="Used">{money(used, currency)}</Row>
         <Row label="Available">{money((left > BigInt(0) ? left : BigInt(0)).toString(), currency)}</Row>
       </div>
       {billing.invoices.some((i) => i.status === 'open' && new Date(i.dueAt).getTime() < Date.now()) ? (
-        <Banner tone="danger">An invoice is overdue, so your ads on Oyklane stores are paused. They start again once it is paid.</Banner>
+        <Banner tone="danger">An invoice is overdue, so your ads on the Oyklane network are paused. They start again once it is paid.</Banner>
       ) : left <= BigInt(0) ? (
         <Banner tone="danger">
           {online
-            ? 'Your ads on Oyklane stores are paused until the open invoice is paid. Pay it below, or contact Oyklane support to raise the limit.'
-            : 'Your ads on Oyklane stores are paused until the open invoice is paid. Contact Oyklane support to pay or raise the limit.'}
+            ? 'Your ads on the Oyklane network are paused until the open invoice is paid. Pay it below, or contact Oyklane support to raise the limit.'
+            : 'Your ads on the Oyklane network are paused until the open invoice is paid. Contact Oyklane support to pay or raise the limit.'}
         </Banner>
       ) : null}
       {billing.invoices.length ? (
@@ -621,7 +621,7 @@ export default function SettingsPage() {
         {(items ?? []).map((connection) => (
           <ConnectionCard key={connection.networkKey} connection={connection} checking={checking} onCheck={() => void check()} onDone={replace} />
         ))}
-        <p className="mt-2 text-[12px] text-mute">Oyklane stores need no connection: Oyklane checks each ad (usually within a working day), then it shows on Oyklane stores that carry ads. Invoiced monthly.</p>
+        <p className="mt-2 text-[12px] text-mute">The Oyklane network needs no connection. Most ads pass Oyklane's automatic checks and go live at once; ads about sensitive topics are checked by Oyklane staff first. Ads show on Oyklane stores, the Oykloom marketplace and partner websites. Invoiced monthly.</p>
       </Section>
       <BusinessDetails />
       <WalletSection payments={payments} />

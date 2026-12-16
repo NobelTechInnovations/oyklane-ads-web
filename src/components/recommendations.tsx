@@ -45,7 +45,7 @@ interface Recommendation {
   basis?: KnowledgeRef[];
 }
 
-const NETWORKS: Record<string, string> = { meta: 'Meta', google: 'Google', oyklane: 'Oyklane stores' };
+const NETWORKS: Record<string, string> = { meta: 'Meta', google: 'Google', oyklane: 'Oyklane network' };
 
 /** The button for what the recommendation changes, in words. */
 function actionLabel(action: Action | null, currency: string | null) {

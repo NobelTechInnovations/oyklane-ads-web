@@ -13,7 +13,7 @@ interface Issue {
 }
 
 const FIELD: Record<string, string> = { headline: 'Headline', text: 'Main text', description: 'Description', link: 'Link' };
-const NETWORK: Record<string, string> = { meta: 'Meta', google: 'Google', oyklane: 'Oyklane stores' };
+const NETWORK: Record<string, string> = { meta: 'Meta', google: 'Google', oyklane: 'Oyklane network' };
 
 /**
  * Warns, as the seller writes, about what often gets ads refused. Rule checks run on every change;

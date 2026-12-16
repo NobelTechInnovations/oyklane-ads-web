@@ -3,9 +3,9 @@ import type { ReactNode } from 'react';
 import { Logo } from '@/ui';
 
 export const metadata = {
-  title: 'Oyklane Ads: one ad on Meta, Google and Oyklane stores',
+  title: 'Oyklane Ads: one ad on Meta, Google, Oyklane stores and Oykloom',
   description:
-    'Create a campaign once and run it on Instagram, Facebook, Google and Oyklane stores. AI writes the copy; one dashboard counts every result.',
+    'Create a campaign once and run it on Instagram, Facebook, Google, Oyklane stores and Oykloom. AI writes the copy; one dashboard counts every result.',
 };
 
 const NAV = [
@@ -88,8 +88,8 @@ const OFFERS = [
     icon: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14Zm9 16-4-4',
   },
   {
-    title: 'Oyklane stores',
-    text: 'Show your products on Oyklane stores whose owners welcome ads, next to what shoppers browse.',
+    title: 'Oyklane network',
+    text: 'Show your products on Oyklane stores, the Oykloom marketplace and partner websites that welcome ads, next to what shoppers browse.',
     icon: 'M4 9l2-5h12l2 5M4 9v11h16V9M4 9h16M9 20v-6h6v6',
   },
 ];
@@ -145,7 +145,7 @@ export default function LandingPage() {
               <span className="text-brand">Powered by AI.</span>
             </h1>
             <p className="mt-5 max-w-[480px] text-[18px] text-black/70">
-              Create a campaign once and run it on Instagram, Facebook, Google and Oyklane stores, with one place to see what
+              Create a campaign once and run it on Instagram, Facebook, Google, Oyklane stores and Oykloom, with one place to see what
               every rupee did.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
